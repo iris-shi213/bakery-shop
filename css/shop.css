@@ -60,12 +60,12 @@ main { max-width: 760px; margin: 0 auto; padding: 14px 14px; }
 .card.t4 { background: var(--tint-4); }
 .card { cursor: pointer; }
 .card:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
-.card h3 { font-family: var(--serif); font-size: 26px; font-weight: 400; margin: 0; line-height: 1.25; }
+.card h3 { font-family: var(--serif); font-size: 22px; font-weight: 400; margin: 0; line-height: 1.25; }
 .card-body { padding: 14px 16px 16px; display: flex; flex-direction: column; flex: 1; }
 .card-body .buy-line { margin-top: auto; padding-top: 12px; }
 .buy-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; }
 .buy-line .price { margin: 0; }
-.quick-add { padding: 8px 16px; min-height: 38px; font-size: 14px; }
+.quick-add { padding: 8px 18px; min-height: 40px; font-size: 16px; }
 .card .price { font-size: 26px; display: block; line-height: 1; }
 .card .price s { font-family: var(--font); }
 .card .from { font-size: 12px; color: var(--muted); font-family: var(--font); font-weight: 400; }
