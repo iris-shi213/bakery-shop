@@ -78,10 +78,10 @@ main { max-width: 760px; margin: 0 auto; padding: 14px 14px; }
 .qty-slot { flex: none; display: inline-flex; justify-content: flex-end; min-width: 44px; }
 .qty-pill {
   min-width: 44px; height: 44px; padding: 0 12px; border-radius: 22px; border: 0;
-  background: var(--accent); color: #fff; font-size: 16px; font-weight: 600; box-shadow: 0 2px 8px rgba(0, 0, 0, .25);
+  background: var(--blue); color: #fff; font-size: 16px; font-weight: 600; box-shadow: 0 2px 8px rgba(0, 0, 0, .25);
 }
 .stepper-pill {
-  display: inline-flex; align-items: center; height: 44px; border-radius: 22px; background: var(--accent); color: #fff;
+  display: inline-flex; align-items: center; height: 44px; border-radius: 22px; background: var(--blue); color: #fff;
   box-shadow: 0 2px 8px rgba(0, 0, 0, .25); animation: grow .16s ease-out;
 }
 @keyframes grow { from { transform: scaleX(.6); opacity: .5; } to { transform: none; opacity: 1; } }
