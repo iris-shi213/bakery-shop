@@ -16,6 +16,25 @@ export function todayLA() {
   return parts;
 }
 
+// 截单时间：取货日之前最近的一个周五 14:00（太平洋时间）。和数据库 order_deadline 规则一样
+export function deadlineDate(iso) {
+  const [y, m, d] = iso.split("-").map(Number);
+  const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  let back = (dow + 2) % 7;
+  if (back === 0) back = 7;
+  return new Date(Date.UTC(y, m - 1, d - back)).toISOString().slice(0, 10);
+}
+export function nowLAStr() {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).formatToParts(new Date()).map((x) => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}`;
+}
+export function isOpenDate(iso) {
+  return !!iso && nowLAStr() <= `${deadlineDate(iso)} 14:00`;
+}
+
 export function formatDate(iso) {
   if (!iso) return "";
   const [y, m, d] = iso.split("-").map(Number);
@@ -79,6 +98,12 @@ async function supabaseApi() {
 
     async lookupOrder(orderNo, contact) {
       return must(await sb.rpc("lookup_order", { p_order_no: orderNo, p_contact: contact }));
+    },
+    async cancelOrder(orderNo, contact) {
+      must(await sb.rpc("customer_cancel_order", { p_order_no: orderNo, p_contact: contact }));
+    },
+    async changePickup(orderNo, contact, pickupId) {
+      return must(await sb.rpc("customer_change_pickup", { p_order_no: orderNo, p_contact: contact, p_new_pickup_id: pickupId }));
     },
 
     // ----- 后台 -----
@@ -246,6 +271,7 @@ function demoApi() {
       if (!items.length) throw new Error("E_EMPTY");
       const pick = s.pickupDates.find((d) => d.id === pickupId);
       if (!pick || !pick.active || pick.date < todayLA()) throw new Error("E_DATE");
+      if (!isOpenDate(pick.date)) throw new Error("E_CUTOFF");
       const merged = {};
       items.forEach((i) => { merged[i.variantId] = (merged[i.variantId] || 0) + i.qty; });
       let total = 0, count = 0;
@@ -290,12 +316,52 @@ function demoApi() {
       return {
         order_no: o.order_no, status: o.status, pickup_date: o.pickup_date, pickup_label: o.pickup_label,
         pickup_label_en: pick?.label_en || "", total: o.total, created_at: o.created_at,
+        pickup_date_id: o.pickup_date_id, item_count: o.item_count,
         items: o.order_items.map((it) => {
           let p = null, v = null;
           s.products.forEach((pp) => pp.variants.forEach((vv) => { if (vv.id === it.variant_id) { p = pp; v = vv; } }));
           return { ...it, product_name_en: p?.name_en || "", variant_name_en: v?.name_en || "" };
         }),
       };
+    },
+
+    async cancelOrder(orderNo, contact) {
+      await wait();
+      const s = load();
+      const o = s.orders.find((x) => x.order_no === String(orderNo) && normContact(x.contact) === normContact(contact));
+      if (!o) throw new Error("E_NOT_FOUND");
+      if (o.status === "paid") throw new Error("E_PAID_NO_CANCEL");
+      if (o.status !== "pending") throw new Error("E_STATUS");
+      if (!isOpenDate(o.pickup_date)) throw new Error("E_PAST_DEADLINE");
+      o.order_items.forEach((it) => s.products.forEach((p) => p.variants.forEach((v) => {
+        if (v.id === it.variant_id && v.stock != null) v.stock += it.qty;
+      })));
+      const pk = s.pickupDates.find((d) => d.id === o.pickup_date_id);
+      if (pk) pk.booked = Math.max(pk.booked - o.item_count, 0);
+      o.status = "cancelled";
+      o.cancelled_by = "customer";
+      save(s);
+    },
+    async changePickup(orderNo, contact, pickupId) {
+      await wait();
+      const s = load();
+      const o = s.orders.find((x) => x.order_no === String(orderNo) && normContact(x.contact) === normContact(contact));
+      if (!o) throw new Error("E_NOT_FOUND");
+      if (!["pending", "paid"].includes(o.status)) throw new Error("E_STATUS");
+      if (!isOpenDate(o.pickup_date)) throw new Error("E_PAST_DEADLINE");
+      if (pickupId === o.pickup_date_id) throw new Error("E_SAME_DATE");
+      const nw = s.pickupDates.find((d) => d.id === pickupId);
+      if (!nw || !nw.active) throw new Error("E_DATE");
+      if (!isOpenDate(nw.date)) throw new Error("E_CUTOFF");
+      if (nw.capacity != null && nw.booked + o.item_count > nw.capacity) {
+        throw new Error(`E_CAPACITY|${nw.date}|${Math.max(nw.capacity - nw.booked, 0)}`);
+      }
+      const old = s.pickupDates.find((d) => d.id === o.pickup_date_id);
+      if (old) old.booked = Math.max(old.booked - o.item_count, 0);
+      nw.booked += o.item_count;
+      Object.assign(o, { pickup_date_id: nw.id, pickup_date: nw.date, pickup_label: nw.label, pickup_changed_at: new Date().toISOString() });
+      save(s);
+      return { pickup_date: nw.date, pickup_label: nw.label, pickup_label_en: nw.label_en || "" };
     },
 
     async session() { return signedIn ? { demo: true } : null; },

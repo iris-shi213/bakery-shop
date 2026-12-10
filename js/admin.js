@@ -1,4 +1,4 @@
-import { getApi, IS_DEMO, money, formatDate, todayLA, escapeHtml as h, safeImg, focusStyle, clampPct } from "./api.js";
+import { getApi, IS_DEMO, money, formatDate, todayLA, escapeHtml as h, safeImg, focusStyle, clampPct, deadlineDate } from "./api.js";
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -188,6 +188,8 @@ function orderCard(o) {
         <span class="tag ${s.cls}">${s.t}</span>
       </div>
       <ul>${o.order_items.map((it) => `<li><span>${h(it.product_name)}${it.variant_name ? " · " + h(it.variant_name) : ""} × ${it.qty}</span><span>${money(it.unit_price * it.qty)}</span></li>`).join("")}</ul>
+      ${o.cancelled_by === "customer" ? `<div class="note">客户自己取消了这个订单（库存和名额已退回）</div>` : ""}
+      ${o.pickup_changed_at ? `<div class="note">客户改过取货日期</div>` : ""}
       ${o.note ? `<div class="note">备注：${h(o.note)}</div>` : ""}
       <div class="bottom">
         <b class="price">${money(o.total)}</b>
@@ -426,6 +428,7 @@ async function renderDates(v) {
           <div class="info">
             <b>${h(formatDate(d.date))} ${d.label ? `<span class="hint">${h(d.label)}</span>` : ""} ${past ? `<span class="tag grey">已过</span>` : ""}</b>
             <small>已约 ${d.booked} 件 · ${d.capacity == null ? "不限量" : `上限 ${d.capacity} 件（${pct}%）`}</small>
+            <small>截单：${h(formatDate(deadlineDate(d.date)))} 下午2:00</small>
           </div>
           <label class="switch" title="开放/关闭预约"><input type="checkbox" data-dt="${h(d.id)}" ${d.active ? "checked" : ""}><span></span></label>
           <button class="btn small ghost" data-de="${h(d.id)}">编辑</button>
