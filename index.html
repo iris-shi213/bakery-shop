@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <!-- 分享到微信时显示的标题、描述、封面图：部署前改成你自己的 -->
-  <title>Iris 的烘焙小屋 · 本周菜单</title>
+  <title>Iris 的烘焙小屋 · 本周菜单 / Weekly Menu</title>
   <meta name="description" content="每周现烤，少糖少油。点开选好口味和取货日期就能下单。">
   <meta property="og:title" content="Iris 的烘焙小屋 · 本周菜单">
   <meta property="og:description" content="每周现烤，少糖少油。点开选好口味和取货日期就能下单。">
@@ -19,20 +19,21 @@
   <div style="display:none"><img src="share.jpg" alt=""></div>
 
   <header class="shop-head">
+    <button id="langBtn" class="lang-btn" type="button">EN</button>
     <h1 id="shopName">　</h1>
     <p id="shopIntro" class="intro"></p>
     <div id="notice" class="notice hidden"></div>
   </header>
 
   <main>
-    <div id="demoBar" class="demo-bar hidden">演示模式：数据只保存在这台设备上。<a href="admin.html">去后台看看 →</a></div>
-    <div id="grid" class="grid"><div class="loading">正在加载菜单…</div></div>
-    <p id="empty" class="empty hidden">这周的产品都卖完啦，下次早点来 🥐</p>
+    <div id="demoBar" class="demo-bar hidden"><span data-i18n="demo"></span><a href="admin.html" data-i18n="demoLink"></a></div>
+    <div id="grid" class="grid"><div class="loading" data-i18n="loading"></div></div>
+    <p id="empty" class="empty hidden" data-i18n="empty"></p>
   </main>
 
   <div id="cartBar" class="cart-bar hidden">
-    <div class="cart-sum"><b id="cartCount">0</b> 件 · <span class="price" id="cartTotal"></span></div>
-    <button class="btn" id="checkoutBtn">去下单</button>
+    <div class="cart-sum"><b id="cartCount">0</b> <span data-i18n="items"></span> · <span class="price" id="cartTotal"></span></div>
+    <button class="btn" id="checkoutBtn" data-i18n="checkout"></button>
   </div>
 
   <script src="config.js"></script>

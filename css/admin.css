@@ -64,6 +64,15 @@ main { max-width: 900px; margin: 0 auto; padding: 14px 12px; }
 .row-btns { display: flex; gap: 8px; margin-top: 16px; }
 .row-btns .btn { flex: 1; }
 .empty-state { text-align: center; color: var(--muted); padding: 40px 0; }
-.date-form { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 8px; align-items: end; }
+.date-form { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr auto; gap: 8px; align-items: end; }
 .date-form .field { margin: 0; }
 @media (max-width: 600px) { .date-form { grid-template-columns: 1fr 1fr; } }
+
+.vcard { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 10px; margin-bottom: 8px; }
+.vline { display: grid; gap: 8px; align-items: end; }
+.vline + .vline { margin-top: 8px; }
+.vline.two { grid-template-columns: 1fr 1fr; }
+.vline.three { grid-template-columns: 1fr 1fr 1fr 32px; }
+.vline label span { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+.vline input { width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 9px 8px; font-size: 15px; background: #fff; }
+.vline .rm { border: 0; background: #f3ebe2; color: var(--muted); width: 32px; height: 38px; border-radius: 8px; font-size: 18px; }

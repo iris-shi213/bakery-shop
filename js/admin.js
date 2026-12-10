@@ -215,6 +215,7 @@ async function renderProducts(v) {
           ${safeImg(p.image_url) ? `<img src="${h(safeImg(p.image_url))}" alt="">` : `<div class="noimg"></div>`}
           <div class="info">
             <b>${h(p.name)} ${soldOut ? `<span class="tag grey">已售罄</span>` : ""}</b>
+            <small>${p.name_en ? h(p.name_en) : `<span style="color:#b23b2c">还没填英文名</span>`}</small>
             ${vs.map((x) => `<small>${h(x.name || "标准")}：${x.sale_price != null ? `${money(x.sale_price)}（原价 ${money(x.price)}）` : money(x.price)} · ${x.stock == null ? "不限量" : `库存 ${x.stock}`}</small>`).join("")}
           </div>
           <label class="switch" title="上架/下架"><input type="checkbox" data-toggle="${h(p.id)}" ${p.active ? "checked" : ""}><span></span></label>
@@ -234,23 +235,24 @@ async function renderProducts(v) {
 
 function editProduct(p) {
   const draft = p ? JSON.parse(JSON.stringify(p)) : {
-    name: "", description: "", image_url: "", active: true, sort: 0,
-    variants: [{ name: "", price: "", sale_price: "", stock: "" }],
+    name: "", name_en: "", description: "", description_en: "", image_url: "", active: true, sort: 0,
+    variants: [{ name: "", name_en: "", price: "", sale_price: "", stock: "" }],
   };
   draft.variants = (draft.variants || []).sort((a, b) => a.sort - b.sort);
-  if (!draft.variants.length) draft.variants.push({ name: "", price: "", sale_price: "", stock: "" });
+  if (!draft.variants.length) draft.variants.push({ name: "", name_en: "", price: "", sale_price: "", stock: "" });
 
   const sheet = openSheet(`
     <div class="sheet-head"><h2>${p ? "编辑产品" : "新增产品"}</h2><button class="close-x" aria-label="关闭">×</button></div>
     <label class="img-drop" id="imgDrop"><span id="imgTxt">点这里上传照片<br><small>建议正方形，手机拍的也可以，会自动压缩</small></span>
       <input type="file" accept="image/*" id="imgInput" hidden></label>
     <label class="field"><span>产品名称</span><input id="pName" maxlength="60" value="${h(draft.name)}"></label>
+    <label class="field"><span>英文名称（English name）</span><input id="pNameEn" maxlength="80" placeholder="留空则英文页面显示中文名" value="${h(draft.name_en || "")}"></label>
     <label class="field"><span>介绍（选填）</span><textarea id="pDesc" maxlength="500">${h(draft.description)}</textarea></label>
+    <label class="field"><span>英文介绍（选填）</span><textarea id="pDescEn" maxlength="800">${h(draft.description_en || "")}</textarea></label>
     <div class="section-title" style="font-weight:700;margin:6px 0 8px">规格与价格</div>
-    <div class="vhead"><span>规格名</span><span>价格</span><span>活动价</span><span>库存</span><span></span></div>
     <div id="vrows"></div>
     <button class="btn small secondary" id="addV">+ 加一个规格</button>
-    <p class="hint">只有一种规格时，规格名可以留空。活动价留空 = 不打折。库存留空 = 不限量，填 0 = 售罄。</p>
+    <p class="hint">只有一种规格时，规格名可以留空。活动价留空 = 不打折。库存留空 = 不限量，填 0 = 售罄。英文规格名留空则显示中文。</p>
     <label class="field" style="margin-top:14px"><span>排序（数字小的排前面）</span><input id="pSort" type="number" inputmode="numeric" value="${h(draft.sort)}"></label>
     <label class="check"><input type="checkbox" id="pActive" ${draft.active ? "checked" : ""}> 上架（顾客能看到）</label>
     <div id="pErr" class="err hidden"></div>
@@ -280,19 +282,24 @@ function editProduct(p) {
 
   const vrows = $("#vrows", sheet);
   const syncFromInputs = () => {
-    $$(".vrow", vrows).forEach((row, i) => {
-      const [n, pr, sp, st] = $$("input", row).map((x) => x.value.trim());
-      Object.assign(draft.variants[i], { name: n, price: pr, sale_price: sp, stock: st });
+    $$(".vcard", vrows).forEach((row, i) => {
+      const [n, ne, pr, sp, st] = $$("input", row).map((x) => x.value.trim());
+      Object.assign(draft.variants[i], { name: n, name_en: ne, price: pr, sale_price: sp, stock: st });
     });
   };
   const renderV = () => {
     vrows.innerHTML = draft.variants.map((x, i) => `
-      <div class="vrow">
-        <input placeholder="如 6寸" maxlength="30" value="${h(x.name ?? "")}">
-        <input type="number" inputmode="decimal" step="0.01" min="0" placeholder="0" value="${h(x.price ?? "")}">
-        <input type="number" inputmode="decimal" step="0.01" min="0" placeholder="—" value="${h(x.sale_price ?? "")}">
-        <input type="number" inputmode="numeric" step="1" min="0" placeholder="不限" value="${h(x.stock ?? "")}">
-        <button class="rm" data-rm="${i}" ${draft.variants.length === 1 ? "disabled" : ""} aria-label="删除规格">×</button>
+      <div class="vcard">
+        <div class="vline two">
+          <label><span>规格名</span><input placeholder="如 6寸" maxlength="30" value="${h(x.name ?? "")}"></label>
+          <label><span>英文规格名</span><input placeholder='如 6"' maxlength="40" value="${h(x.name_en ?? "")}"></label>
+        </div>
+        <div class="vline three">
+          <label><span>价格</span><input type="number" inputmode="decimal" step="0.01" min="0" placeholder="0" value="${h(x.price ?? "")}"></label>
+          <label><span>活动价</span><input type="number" inputmode="decimal" step="0.01" min="0" placeholder="—" value="${h(x.sale_price ?? "")}"></label>
+          <label><span>库存</span><input type="number" inputmode="numeric" step="1" min="0" placeholder="不限" value="${h(x.stock ?? "")}"></label>
+          <button class="rm" data-rm="${i}" ${draft.variants.length === 1 ? "disabled" : ""} aria-label="删除规格">×</button>
+        </div>
       </div>`).join("");
     $$("[data-rm]", vrows).forEach((b) => b.onclick = () => {
       syncFromInputs();
@@ -303,7 +310,7 @@ function editProduct(p) {
   renderV();
   $("#addV", sheet).onclick = () => {
     syncFromInputs();
-    draft.variants.push({ name: "", price: "", sale_price: "", stock: "" });
+    draft.variants.push({ name: "", name_en: "", price: "", sale_price: "", stock: "" });
     renderV();
   };
 
@@ -314,6 +321,8 @@ function editProduct(p) {
     err.classList.add("hidden");
     draft.name = $("#pName", sheet).value.trim();
     draft.description = $("#pDesc", sheet).value.trim();
+    draft.name_en = $("#pNameEn", sheet).value.trim();
+    draft.description_en = $("#pDescEn", sheet).value.trim();
     draft.sort = $("#pSort", sheet).value || 0;
     draft.active = $("#pActive", sheet).checked;
     if (!draft.name) return fail("请填写产品名称");
@@ -355,6 +364,7 @@ async function renderDates(v) {
       <div class="date-form">
         <label class="field"><span>日期</span><input type="date" id="dDate" min="${today}"></label>
         <label class="field"><span>时间段（选填）</span><input id="dLabel" maxlength="40" placeholder="如 下午 2–5 点"></label>
+        <label class="field"><span>英文时间段（选填）</span><input id="dLabelEn" maxlength="40" placeholder="e.g. 2–5 PM"></label>
         <label class="field"><span>当天限量（件）</span><input id="dCap" type="number" inputmode="numeric" min="0" placeholder="不限"></label>
         <button class="btn" id="addD">添加</button>
       </div>
@@ -380,7 +390,7 @@ async function renderDates(v) {
     const cap = $("#dCap", v).value.trim();
     if (cap !== "" && (!Number.isInteger(Number(cap)) || Number(cap) < 0)) return toast("限量要填正整数");
     try {
-      await api.savePickupDate({ date, label: $("#dLabel", v).value.trim(), capacity: cap, active: true });
+      await api.savePickupDate({ date, label: $("#dLabel", v).value.trim(), label_en: $("#dLabelEn", v).value.trim(), capacity: cap, active: true });
       toast("已添加");
       render();
     } catch (e) { toast(errMsg(e)); }
@@ -400,6 +410,7 @@ function editDate(d) {
     <div class="sheet-head"><h2>编辑取货日期</h2><button class="close-x" aria-label="关闭">×</button></div>
     <label class="field"><span>日期</span><input type="date" id="eDate" value="${h(d.date)}"></label>
     <label class="field"><span>时间段（选填）</span><input id="eLabel" maxlength="40" value="${h(d.label)}"></label>
+    <label class="field"><span>英文时间段（选填）</span><input id="eLabelEn" maxlength="40" value="${h(d.label_en || "")}"></label>
     <label class="field"><span>当天限量（件）</span><input id="eCap" type="number" inputmode="numeric" min="0" placeholder="不限" value="${h(d.capacity ?? "")}">
       <div class="hint">已经约了 ${d.booked} 件。上限改得比这个小也不会影响已下的单，只是不再接新单。</div></label>
     <div class="row-btns">
@@ -410,7 +421,7 @@ function editDate(d) {
     const cap = $("#eCap", sheet).value.trim();
     if (cap !== "" && (!Number.isInteger(Number(cap)) || Number(cap) < 0)) return toast("限量要填正整数");
     try {
-      await api.savePickupDate({ ...d, date: $("#eDate", sheet).value, label: $("#eLabel", sheet).value.trim(), capacity: cap });
+      await api.savePickupDate({ ...d, date: $("#eDate", sheet).value, label: $("#eLabel", sheet).value.trim(), label_en: $("#eLabelEn", sheet).value.trim(), capacity: cap });
       closeSheet();
       toast("已保存");
       render();
@@ -435,12 +446,21 @@ async function renderSettings(v) {
   const s = await api.getSettings();
   v.innerHTML = `
     <div class="panel">
+      <h3>中文</h3>
       <label class="field"><span>店名</span><input id="sName" maxlength="40" value="${h(s.shop_name)}"></label>
       <label class="field"><span>一句话介绍</span><textarea id="sIntro" maxlength="300">${h(s.intro)}</textarea></label>
       <label class="field"><span>公告（显示在菜单顶部，留空不显示）</span><textarea id="sNotice" maxlength="300">${h(s.notice)}</textarea></label>
       <label class="field"><span>付款方式（客户下单后看到）</span><textarea id="sPay" maxlength="500" rows="4">${h(s.payment_info)}</textarea>
         <div class="hint">比如 Zelle 邮箱 / Venmo 账号，提醒客户备注订单号。</div></label>
-      <button class="btn" id="saveS">保存</button>
+    </div>
+    <div class="panel">
+      <h3>English</h3>
+      <p class="hint" style="margin-top:0">英文页面用这里的内容，哪一项留空就显示上面的中文。</p>
+      <label class="field"><span>Shop name</span><input id="sNameEn" maxlength="60" value="${h(s.shop_name_en || "")}"></label>
+      <label class="field"><span>Intro</span><textarea id="sIntroEn" maxlength="400">${h(s.intro_en || "")}</textarea></label>
+      <label class="field"><span>Notice</span><textarea id="sNoticeEn" maxlength="400">${h(s.notice_en || "")}</textarea></label>
+      <label class="field"><span>How to pay</span><textarea id="sPayEn" maxlength="600" rows="4">${h(s.payment_info_en || "")}</textarea></label>
+      <button class="btn" id="saveS">保存（中英文一起）</button>
     </div>
     <div class="panel">
       <h3>微信分享卡片</h3>
@@ -454,6 +474,10 @@ async function renderSettings(v) {
         intro: $("#sIntro", v).value.trim(),
         notice: $("#sNotice", v).value.trim(),
         payment_info: $("#sPay", v).value.trim(),
+        shop_name_en: $("#sNameEn", v).value.trim(),
+        intro_en: $("#sIntroEn", v).value.trim(),
+        notice_en: $("#sNoticeEn", v).value.trim(),
+        payment_info_en: $("#sPayEn", v).value.trim(),
       });
       $("#topName").textContent = $("#sName", v).value.trim();
       toast("已保存");

@@ -1,5 +1,10 @@
 body { padding-bottom: 96px; }
-.shop-head { padding: 28px 18px 8px; max-width: 760px; margin: 0 auto; }
+.shop-head { padding: 28px 18px 8px; max-width: 760px; margin: 0 auto; position: relative; }
+.shop-head h1 { padding-right: 64px; }
+.lang-btn {
+  position: absolute; top: 28px; right: 18px; border: 1px solid var(--line); background: #fff;
+  border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 600; color: var(--ink); min-height: 32px;
+}
 .shop-head h1 { font-size: 24px; margin: 0 0 4px; letter-spacing: .5px; }
 .intro { margin: 0; color: var(--muted); white-space: pre-line; }
 .notice {

@@ -93,6 +93,7 @@ async function supabaseApi() {
     async saveProduct(p) {
       const row = {
         name: p.name, description: p.description || "", image_url: p.image_url || null,
+        name_en: p.name_en || "", description_en: p.description_en || "",
         active: !!p.active, sort: Number(p.sort) || 0,
       };
       let id = p.id;
@@ -105,7 +106,7 @@ async function supabaseApi() {
       if (toDelete.length) must(await sb.from("variants").delete().in("id", toDelete));
       for (const [i, v] of p.variants.entries()) {
         const vr = {
-          product_id: id, name: v.name || "", price: Number(v.price),
+          product_id: id, name: v.name || "", name_en: v.name_en || "", price: Number(v.price),
           sale_price: v.sale_price === "" || v.sale_price == null ? null : Number(v.sale_price),
           stock: v.stock === "" || v.stock == null ? null : Number(v.stock), sort: i,
         };
@@ -129,7 +130,7 @@ async function supabaseApi() {
     },
     async savePickupDate(d) {
       const row = {
-        date: d.date, label: d.label || "", active: !!d.active,
+        date: d.date, label: d.label || "", label_en: d.label_en || "", active: !!d.active,
         capacity: d.capacity === "" || d.capacity == null ? null : Number(d.capacity),
       };
       if (d.id) must(await sb.from("pickup_dates").update(row).eq("id", d.id));
@@ -145,6 +146,8 @@ async function supabaseApi() {
     async saveSettings(s) {
       must(await sb.from("settings").update({
         shop_name: s.shop_name, intro: s.intro, notice: s.notice, payment_info: s.payment_info,
+        shop_name_en: s.shop_name_en || "", intro_en: s.intro_en || "",
+        notice_en: s.notice_en || "", payment_info_en: s.payment_info_en || "",
         updated_at: new Date().toISOString(),
       }).eq("id", 1));
     },
@@ -152,7 +155,7 @@ async function supabaseApi() {
 }
 
 // ---------------- 演示版本（数据存在 localStorage） ----------------
-const DEMO_KEY = "bakery-demo-v1";
+const DEMO_KEY = "bakery-demo-v2";
 
 function placeholder(label, bg) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600"><rect width="600" height="600" fill="${bg}"/><circle cx="300" cy="300" r="170" fill="#fff" opacity=".35"/><text x="300" y="330" font-size="84" text-anchor="middle" fill="#5a3d2b" font-family="PingFang SC, sans-serif">${label}</text></svg>`;
@@ -167,32 +170,40 @@ function addDays(iso, n) {
 
 function seed() {
   const t = todayLA();
-  const p = (name, description, label, bg, variants, sort) => ({
-    id: uid(), name, description, image_url: placeholder(label, bg), active: true, sort,
+  const p = (name, name_en, description, description_en, label, bg, variants, sort) => ({
+    id: uid(), name, name_en, description, description_en, image_url: placeholder(label, bg), active: true, sort,
     created_at: new Date().toISOString(),
-    variants: variants.map((v, i) => ({ id: uid(), sort: i, sale_price: null, stock: null, ...v })),
+    variants: variants.map((v, i) => ({ id: uid(), sort: i, sale_price: null, stock: null, name_en: "", ...v })),
   });
   return {
     settings: {
       shop_name: "Iris 的烘焙小屋",
+      shop_name_en: "Iris's Little Bakery",
       intro: "每周现烤，少糖少油。圣地亚哥自取。",
+      intro_en: "Baked fresh every week, less sugar and less oil. Pickup in San Diego.",
       notice: "本周六取货名额有限，下单后请按页面提示付款，订单才算确认。",
+      notice_en: "Limited spots for Saturday pickup. Your order is confirmed once paid.",
       payment_info: "请在 24 小时内通过 Zelle 付款：\nyour-email@example.com（备注订单号）\n也可以微信转账给我。",
+      payment_info_en: "Please pay via Zelle within 24 hours:\nyour-email@example.com (include your order number)\nWeChat Pay also works.",
     },
     products: [
-      p("巴斯克芝士蛋糕", "焦香表面，内里流心。冷藏后口感更绵密。", "巴斯克", "#f3d9b1",
-        [{ name: "6寸", price: 32, stock: 6 }, { name: "8寸", price: 45, sale_price: 40, stock: 3 }], 1),
-      p("海盐可颂", "法国黄油，72 小时慢发酵，层次分明。", "可颂", "#f6e3c3",
-        [{ name: "单个", price: 4.5 }, { name: "4个装", price: 16, stock: 10 }], 2),
-      p("抹茶红豆吐司", "宇治抹茶粉 + 自熬蜜红豆。", "吐司", "#d9e5c3",
+      p("巴斯克芝士蛋糕", "Basque Cheesecake", "焦香表面，内里流心。冷藏后口感更绵密。",
+        "Caramelized top with a creamy center. Even silkier when chilled.", "巴斯克", "#f3d9b1",
+        [{ name: "6寸", name_en: '6"', price: 32, stock: 6 }, { name: "8寸", name_en: '8"', price: 45, sale_price: 40, stock: 3 }], 1),
+      p("海盐可颂", "Sea Salt Croissant", "法国黄油，72 小时慢发酵，层次分明。",
+        "French butter, 72-hour slow ferment, flaky layers.", "可颂", "#f6e3c3",
+        [{ name: "单个", name_en: "Single", price: 4.5 }, { name: "4个装", name_en: "4 pcs", price: 16, stock: 10 }], 2),
+      p("抹茶红豆吐司", "Matcha Red Bean Loaf", "宇治抹茶粉 + 自熬蜜红豆。",
+        "Uji matcha with house-made sweet red beans.", "吐司", "#d9e5c3",
         [{ name: "", price: 12, stock: 8 }], 3),
-      p("可露丽", "外壳脆、内里软糯，朗姆酒香。", "可露丽", "#e8c49a",
-        [{ name: "6个装", price: 18, stock: 0 }], 4),
+      p("可露丽", "Canelés", "外壳脆、内里软糯，朗姆酒香。",
+        "Crisp shell, custardy inside, with a hint of rum.", "可露丽", "#e8c49a",
+        [{ name: "6个装", name_en: "6 pcs", price: 18, stock: 0 }], 4),
     ],
     pickupDates: [
-      { id: uid(), date: addDays(t, 2), label: "下午 2–5 点", capacity: 20, booked: 14, active: true },
-      { id: uid(), date: addDays(t, 5), label: "上午 10–12 点", capacity: 30, booked: 0, active: true },
-      { id: uid(), date: addDays(t, 9), label: "", capacity: null, booked: 0, active: true },
+      { id: uid(), date: addDays(t, 2), label: "下午 2–5 点", label_en: "2–5 PM", capacity: 20, booked: 14, active: true },
+      { id: uid(), date: addDays(t, 5), label: "上午 10–12 点", label_en: "10 AM–12 PM", capacity: 30, booked: 0, active: true },
+      { id: uid(), date: addDays(t, 9), label: "", label_en: "", capacity: null, booked: 0, active: true },
     ],
     orders: [],
     seq: 1001,
@@ -229,10 +240,10 @@ function demoApi() {
     async placeOrder({ name, contact, note, pickupId, items }) {
       await wait();
       const s = load();
-      if (!name.trim() || !contact.trim()) throw new Error("请填写称呼和联系方式");
-      if (!items.length) throw new Error("购物车是空的");
+      if (!name.trim() || !contact.trim()) throw new Error("E_CONTACT");
+      if (!items.length) throw new Error("E_EMPTY");
       const pick = s.pickupDates.find((d) => d.id === pickupId);
-      if (!pick || !pick.active || pick.date < todayLA()) throw new Error("这个取货日期已经不能选了，请重新选择");
+      if (!pick || !pick.active || pick.date < todayLA()) throw new Error("E_DATE");
       const merged = {};
       items.forEach((i) => { merged[i.variantId] = (merged[i.variantId] || 0) + i.qty; });
       let total = 0, count = 0;
@@ -240,16 +251,15 @@ function demoApi() {
       for (const [vid, q] of Object.entries(merged)) {
         const prod = s.products.find((p) => p.variants.some((v) => v.id === vid));
         const v = prod && prod.variants.find((x) => x.id === vid);
-        if (!v) throw new Error("有商品已经下架了，请刷新页面");
-        const label = prod.name + (v.name ? " · " + v.name : "");
-        if (!prod.active) throw new Error(`「${label}」已经下架了`);
-        if (v.stock != null && v.stock < q) throw new Error(v.stock === 0 ? `「${label}」刚刚卖完了` : `「${label}」只剩 ${v.stock} 份了`);
+        if (!v) throw new Error("E_GONE");
+        if (!prod.active) throw new Error(`E_INACTIVE|${v.id}`);
+        if (v.stock != null && v.stock < q) throw new Error(v.stock === 0 ? `E_SOLDOUT|${v.id}` : `E_STOCK|${v.id}|${v.stock}`);
         const price = v.sale_price ?? v.price;
         lines.push({ v, q, prod, price });
         total += price * q; count += q;
       }
       if (pick.capacity != null && pick.booked + count > pick.capacity) {
-        throw new Error(`${pick.date.slice(5).replace("-", "/")} 这天只剩 ${Math.max(pick.capacity - pick.booked, 0)} 份名额了`);
+        throw new Error(`E_CAPACITY|${pick.date}|${Math.max(pick.capacity - pick.booked, 0)}`);
       }
       lines.forEach(({ v, q }) => { if (v.stock != null) v.stock -= q; });
       pick.booked += count;
@@ -263,7 +273,7 @@ function demoApi() {
         })),
       });
       save(s);
-      return { order_no, total, pickup_date: pick.date, pickup_label: pick.label };
+      return { order_no, total, pickup_date: pick.date, pickup_label: pick.label, pickup_label_en: pick.label_en || "" };
     },
 
     async session() { return signedIn ? { demo: true } : null; },
@@ -281,9 +291,10 @@ function demoApi() {
       const s = load();
       const row = {
         id: p.id || uid(), name: p.name, description: p.description || "", image_url: p.image_url || null,
+        name_en: p.name_en || "", description_en: p.description_en || "",
         active: !!p.active, sort: Number(p.sort) || 0, created_at: new Date().toISOString(),
         variants: p.variants.map((v, i) => ({
-          id: v.id || uid(), name: v.name || "", price: Number(v.price), sort: i,
+          id: v.id || uid(), name: v.name || "", name_en: v.name_en || "", price: Number(v.price), sort: i,
           sale_price: v.sale_price === "" || v.sale_price == null ? null : Number(v.sale_price),
           stock: v.stock === "" || v.stock == null ? null : Number(v.stock),
         })),
@@ -317,7 +328,7 @@ function demoApi() {
     async savePickupDate(d) {
       const s = load();
       const row = {
-        date: d.date, label: d.label || "", active: !!d.active,
+        date: d.date, label: d.label || "", label_en: d.label_en || "", active: !!d.active,
         capacity: d.capacity === "" || d.capacity == null ? null : Number(d.capacity),
       };
       const ex = s.pickupDates.find((x) => x.id === d.id);
