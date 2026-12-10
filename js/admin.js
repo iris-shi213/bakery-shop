@@ -1,4 +1,4 @@
-import { getApi, IS_DEMO, money, formatDate, todayLA, escapeHtml as h, safeImg } from "./api.js";
+import { getApi, IS_DEMO, money, formatDate, todayLA, escapeHtml as h, safeImg, focusStyle, clampPct } from "./api.js";
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -212,7 +212,7 @@ async function renderProducts(v) {
       const soldOut = vs.length && vs.every((x) => x.stock === 0);
       return `
         <div class="panel prow">
-          ${safeImg(p.image_url) ? `<img src="${h(safeImg(p.image_url))}" alt="">` : `<div class="noimg"></div>`}
+          ${safeImg(p.image_url) ? `<img src="${h(safeImg(p.image_url))}" alt="" style="${focusStyle(p)}">` : `<div class="noimg"></div>`}
           <div class="info">
             <b>${h(p.name)} ${soldOut ? `<span class="tag grey">已售罄</span>` : ""}</b>
             <small>${p.name_en ? h(p.name_en) : `<span style="color:#b23b2c">还没填英文名</span>`}</small>
@@ -235,7 +235,7 @@ async function renderProducts(v) {
 
 function editProduct(p) {
   const draft = p ? JSON.parse(JSON.stringify(p)) : {
-    name: "", name_en: "", description: "", description_en: "", image_url: "", active: true, sort: 0,
+    name: "", name_en: "", description: "", description_en: "", image_url: "", image_focus_x: 50, image_focus_y: 50, active: true, sort: 0,
     variants: [{ name: "", name_en: "", price: "", sale_price: "", stock: "" }],
   };
   draft.variants = (draft.variants || []).sort((a, b) => a.sort - b.sort);
@@ -243,8 +243,7 @@ function editProduct(p) {
 
   const sheet = openSheet(`
     <div class="sheet-head"><h2>${p ? "编辑产品" : "新增产品"}</h2><button class="close-x" aria-label="关闭">×</button></div>
-    <label class="img-drop" id="imgDrop"><span id="imgTxt">点这里上传照片<br><small>建议正方形，手机拍的也可以，会自动压缩</small></span>
-      <input type="file" accept="image/*" id="imgInput" hidden></label>
+    <div id="imgBox"></div>
     <label class="field"><span>产品名称</span><input id="pName" maxlength="60" value="${h(draft.name)}"></label>
     <label class="field"><span>英文名称（English name）</span><input id="pNameEn" maxlength="80" placeholder="留空则英文页面显示中文名" value="${h(draft.name_en || "")}"></label>
     <label class="field"><span>介绍（选填）</span><textarea id="pDesc" maxlength="500">${h(draft.description)}</textarea></label>
@@ -261,24 +260,73 @@ function editProduct(p) {
       <button class="btn" id="saveP">保存</button>
     </div>`);
 
-  const drop = $("#imgDrop", sheet);
-  const showImg = () => {
+  // ---- 照片：上传 + 点选焦点 + 裁切预览 ----
+  draft.image_focus_x = clampPct(draft.image_focus_x ?? 50);
+  draft.image_focus_y = clampPct(draft.image_focus_y ?? 50);
+  const imgBox = $("#imgBox", sheet);
+  let uploading = false;
+  const fileInput = `<input type="file" accept="image/*" class="img-input" hidden>`;
+  const renderImg = () => {
     const u = safeImg(draft.image_url);
-    drop.style.backgroundImage = u ? `url("${u.replace(/"/g, "%22")}")` : "";
-    drop.classList.toggle("has", !!u);
+    if (!u || uploading) {
+      imgBox.innerHTML = `<label class="img-drop"><span>${uploading ? "上传中…" : "点这里上传照片<br><small>手机拍的也可以，会自动压缩。上传后可以点选面包的位置</small>"}</span>${uploading ? "" : fileInput}</label>`;
+    } else {
+      const src = h(u);
+      imgBox.innerHTML = `
+        <div class="focus-stage"><div class="focus-inner">
+          <img src="${src}" alt="" draggable="false">
+          <span class="focus-dot"></span>
+        </div></div>
+        <p class="hint" style="text-align:center;margin:6px 0 10px">点照片上面包的位置（可以拖动），下面是顾客看到的裁切效果</p>
+        <div class="focus-previews">
+          <div><span>菜单卡片</span><div class="pv pv-card"><img src="${src}" alt=""></div></div>
+          <div><span>商品详情</span><div class="pv pv-detail"><img src="${src}" alt=""></div></div>
+        </div>
+        <div class="focus-actions">
+          <label class="btn small secondary">换一张照片${fileInput}</label>
+          <button type="button" class="btn small ghost" id="focusCenter">居中</button>
+          <button type="button" class="btn small ghost" id="imgRemove">删除照片</button>
+        </div>`;
+      applyFocus();
+      const inner = $(".focus-inner", imgBox);
+      const setFrom = (e) => {
+        const r = $("img", inner).getBoundingClientRect();
+        draft.image_focus_x = clampPct(((e.clientX - r.left) / r.width) * 100);
+        draft.image_focus_y = clampPct(((e.clientY - r.top) / r.height) * 100);
+        applyFocus();
+      };
+      let dragging = false;
+      inner.addEventListener("pointerdown", (e) => { dragging = true; inner.setPointerCapture(e.pointerId); setFrom(e); });
+      inner.addEventListener("pointermove", (e) => { if (dragging) setFrom(e); });
+      inner.addEventListener("pointerup", () => { dragging = false; });
+      inner.addEventListener("pointercancel", () => { dragging = false; });
+      $("#focusCenter", imgBox).onclick = () => { draft.image_focus_x = 50; draft.image_focus_y = 50; applyFocus(); };
+      $("#imgRemove", imgBox).onclick = () => { draft.image_url = ""; renderImg(); };
+    }
+    const input = $(".img-input", imgBox);
+    if (input) input.onchange = onFile;
   };
-  showImg();
-  $("#imgInput", sheet).onchange = async (e) => {
+  const applyFocus = () => {
+    const dot = $(".focus-dot", imgBox);
+    if (!dot) return;
+    dot.style.left = draft.image_focus_x + "%";
+    dot.style.top = draft.image_focus_y + "%";
+    $$(".pv img", imgBox).forEach((im) => { im.style.objectPosition = `${draft.image_focus_x}% ${draft.image_focus_y}%`; });
+  };
+  const onFile = async (e) => {
     const f = e.target.files[0];
     if (!f) return;
-    $("#imgTxt", sheet).textContent = "上传中…";
-    drop.classList.remove("has");
+    uploading = true;
+    renderImg();
     try {
       draft.image_url = await api.uploadImage(f);
-      showImg();
+      draft.image_focus_x = 50;
+      draft.image_focus_y = 50;
     } catch (er) { toast("上传失败：" + errMsg(er)); }
-    $("#imgTxt", sheet).innerHTML = "点这里上传照片";
+    uploading = false;
+    renderImg();
   };
+  renderImg();
 
   const vrows = $("#vrows", sheet);
   const syncFromInputs = () => {

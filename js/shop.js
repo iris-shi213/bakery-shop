@@ -1,8 +1,10 @@
-import { getApi, IS_DEMO, money, escapeHtml as h, safeImg } from "./api.js";
+import { getApi, IS_DEMO, money, escapeHtml as h, safeImg, focusStyle } from "./api.js";
 import { t, pick, getLang, setLang, formatDateL, dateParts } from "./i18n.js";
 
 const BREAD_SVG = `<svg class="placeholder-bread" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 30c0-9 10-15 22-15s22 6 22 15c0 3-2 5-4 5v13a3 3 0 0 1-3 3H17a3 3 0 0 1-3-3V35c-2 0-4-2-4-5z"/><path d="M24 26l4 6M32 24l3 7M40 26l3 6"/></svg>`;
-const picHtml = (url) => safeImg(url) ? `<img src="${h(safeImg(url))}" alt="" loading="lazy">` : BREAD_SVG;
+const picHtml = (p) => safeImg(p.image_url)
+  ? `<img src="${h(safeImg(p.image_url))}" alt="" loading="lazy" style="${focusStyle(p)}">`
+  : BREAD_SVG;
 
 const CART_KEY = "bakery-cart-v1";
 const CONTACT_KEY = "bakery-contact-v1";
@@ -113,7 +115,7 @@ function renderGrid() {
           ${totalLeft != null && totalLeft <= 5 ? `<span class="tag">${h(t("onlyLeft", { n: totalLeft }))}</span>` : ""}
         </div>` : ""}
         <span class="cart-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14l-1.2 11.1a2 2 0 0 1-2 1.9H8.2a2 2 0 0 1-2-1.9L5 8z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/><path d="M12 13v4M10 15h4"/></svg></span>
-        <div class="pic">${picHtml(p.image_url)}</div>
+        <div class="pic">${picHtml(p)}</div>
       </button>`;
   }).join("");
   grid.querySelectorAll(".card").forEach((el) =>
@@ -136,7 +138,7 @@ function openProduct(id) {
   const anySale = vs.some((v) => v.sale_price != null && Number(v.sale_price) < Number(v.price));
   const next = pickupDates.find((d) => remainingFor(d) > 0);
   const sheet = openSheet(`
-    <div class="detail-pic" style="background:${tint}">${picHtml(p.image_url)}</div>
+    <div class="detail-pic" style="background:${tint}">${picHtml(p)}</div>
     <div class="sheet-head" style="align-items:flex-start"><h2 class="detail-title">${h(pick(p, "name"))}</h2><button class="close-x" aria-label="${h(t("close"))}">×</button></div>
     ${anySale || vs.length > 1 ? `<div class="detail-tags">
       ${anySale ? `<span class="tag red">${h(t("sale"))}</span>` : ""}
@@ -267,7 +269,7 @@ function openCheckout() {
       const max = v.stock == null ? 99 : v.stock;
       return `
         <div class="cart-line">
-          <div class="thumb">${picHtml(p.image_url)}</div>
+          <div class="thumb">${picHtml(p)}</div>
           <div class="info"><b>${h(pick(p, "name"))}</b><small>${h(vName(v))} ${money(unitPrice(v))}</small></div>
           <div class="stepper"><button data-c="${h(c.variantId)}" data-d="-1" aria-label="${h(t("minus"))}">−</button><span>${c.qty}</span><button data-c="${h(c.variantId)}" data-d="1" ${c.qty >= max ? "disabled" : ""} aria-label="${h(t("plus"))}">+</button></div>
         </div>`;
