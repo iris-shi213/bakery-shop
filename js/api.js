@@ -261,7 +261,9 @@ function demoApi() {
       }
       lines.forEach(({ v, q }) => { if (v.stock != null) v.stock -= q; });
       pick.booked += count;
-      const order_no = String(s.seq++);
+      let order_no;
+      do { order_no = String(100000 + Math.floor(Math.random() * 900000)); }
+      while (s.orders.some((o) => o.order_no === order_no));
       s.orders.unshift({
         id: uid(), order_no, customer_name: name.trim(), contact: contact.trim(), note: note || "",
         pickup_date_id: pick.id, pickup_date: pick.date, pickup_label: pick.label, total, item_count: count,
