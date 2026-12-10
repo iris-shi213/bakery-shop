@@ -107,19 +107,46 @@ function renderGrid() {
     const totalLeft = vs.every((v) => v.stock != null) ? vs.reduce((s, v) => s + v.stock, 0) : null;
     const anySale = vs.some((v) => v.sale_price != null && Number(v.sale_price) < Number(v.price));
     return `
-      <button class="card t${(i % 4) + 1}" data-id="${h(p.id)}">
+      <div class="card" role="button" tabindex="0" data-id="${h(p.id)}">
         <h3>${h(pick(p, "name"))}</h3>
-        <span class="price">${priceHtml(cheapest)}${vs.length > 1 ? `<span class="from">${h(t("from"))}</span>` : ""}</span>
         ${anySale || (totalLeft != null && totalLeft <= 5) ? `<div class="tags">
           ${anySale ? `<span class="tag red">${h(t("sale"))}</span>` : ""}
           ${totalLeft != null && totalLeft <= 5 ? `<span class="tag">${h(t("onlyLeft", { n: totalLeft }))}</span>` : ""}
         </div>` : ""}
-        <span class="cart-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14l-1.2 11.1a2 2 0 0 1-2 1.9H8.2a2 2 0 0 1-2-1.9L5 8z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/><path d="M12 13v4M10 15h4"/></svg></span>
+        <div class="buy-line">
+          <span class="price">${priceHtml(cheapest)}${vs.length > 1 ? `<span class="from">${h(t("from"))}</span>` : ""}</span>
+          <button class="btn small quick-add" type="button" data-add="${h(p.id)}">${h(t("addToCart"))}</button>
+        </div>
         <div class="pic">${picHtml(p)}</div>
-      </button>`;
+      </div>`;
   }).join("");
-  grid.querySelectorAll(".card").forEach((el) =>
-    el.addEventListener("click", () => openProduct(el.dataset.id)));
+  grid.querySelectorAll(".card").forEach((el) => {
+    el.addEventListener("click", () => openProduct(el.dataset.id));
+    el.addEventListener("keydown", (e) => {
+      if ((e.key === "Enter" || e.key === " ") && e.target === el) { e.preventDefault(); openProduct(el.dataset.id); }
+    });
+  });
+  grid.querySelectorAll("[data-add]").forEach((b) => b.addEventListener("click", (e) => {
+    e.stopPropagation();
+    quickAdd(b.dataset.add);
+  }));
+}
+
+// 只有一种规格时直接加 1 份；多种规格时打开详情让客户选
+function quickAdd(id) {
+  const p = products.find((x) => x.id === id);
+  if (!p) return;
+  const vs = p.variants.filter(available);
+  if (vs.length !== 1) return openProduct(id);
+  const v = vs[0];
+  const max = v.stock == null ? 99 : v.stock;
+  if (inCart(v.id) >= max) return toast(t("allInCart"));
+  const line = cart.find((c) => c.variantId === v.id);
+  if (line) line.qty += 1;
+  else cart.push({ variantId: v.id, qty: 1 });
+  saveCart();
+  renderCartBar();
+  toast(t("added"));
 }
 
 function inCart(variantId) {
