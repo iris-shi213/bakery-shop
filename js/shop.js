@@ -108,16 +108,20 @@ function renderGrid() {
     const anySale = vs.some((v) => v.sale_price != null && Number(v.sale_price) < Number(v.price));
     return `
       <div class="card" role="button" tabindex="0" data-id="${h(p.id)}">
-        <h3>${h(pick(p, "name"))}</h3>
+        <div class="pic">${picHtml(p)}</div>
         ${anySale || (totalLeft != null && totalLeft <= 5) ? `<div class="tags">
           ${anySale ? `<span class="tag red">${h(t("sale"))}</span>` : ""}
           ${totalLeft != null && totalLeft <= 5 ? `<span class="tag">${h(t("onlyLeft", { n: totalLeft }))}</span>` : ""}
         </div>` : ""}
-        <div class="buy-line">
-          <span class="price">${priceHtml(cheapest)}${vs.length > 1 ? `<span class="from">${h(t("from"))}</span>` : ""}</span>
-          <button class="btn small quick-add" type="button" data-add="${h(p.id)}">${h(t("addToCart"))}</button>
+        <div class="card-body">
+          <div class="buy-line">
+            <h3>${h(pick(p, "name"))}</h3>
+            <span class="price">${priceHtml(cheapest)}${vs.length > 1 ? `<span class="from">${h(t("from"))}</span>` : ""}</span>
+            <button class="plus" type="button" data-add="${h(p.id)}" aria-label="${h(t("addToCart"))}">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+            </button>
+          </div>
         </div>
-        <div class="pic">${picHtml(p)}</div>
       </div>`;
   }).join("");
   grid.querySelectorAll(".card").forEach((el) => {
