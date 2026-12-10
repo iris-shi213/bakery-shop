@@ -6,7 +6,7 @@
   --line: #eadfd3;
   --blue: #1f4fe6;
   --blue-deep: #1a3fbf;
-  --accent: #1f4fe6;
+  --accent: #200b00;
   --accent-ink: #ffffff;
   --accent-soft: #fcebd9;
   --caramel: #f3a83b;
@@ -15,10 +15,10 @@
   --ok-soft: #e2efe2;
   --warn: #9a5a12;
   --warn-soft: #fdeed6;
-  --tint-1: #fcebd9;
-  --tint-2: #e4eafc;
-  --tint-3: #fff4e6;
-  --tint-4: #f6e2d3;
+  --tint-1: #f8efe7;
+  --tint-2: #f8efe7;
+  --tint-3: #f8efe7;
+  --tint-4: #f8efe7;
   --radius: 18px;
   --shadow: 0 1px 2px rgba(42, 20, 12, .05), 0 6px 20px rgba(42, 20, 12, .07);
   --font: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", sans-serif;
