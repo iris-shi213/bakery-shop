@@ -58,6 +58,8 @@ const DICT = {
     choose: "规格",
     qty: "数量",
     each: "单价",
+    details: "详情",
+    inCartN: "购物车里有 {n} 份，点按修改数量",
     // 下单失败的提示
     E_CONTACT: "请填写称呼和联系方式",
     E_EMPTY: "购物车是空的",
@@ -127,6 +129,8 @@ const DICT = {
     choose: "Option",
     qty: "Quantity",
     each: "Each",
+    details: "Details",
+    inCartN: "{n} in cart, tap to change",
     E_CONTACT: "Please enter your name and contact info",
     E_EMPTY: "Your cart is empty",
     E_TOO_MANY: "Too many items in one order",
