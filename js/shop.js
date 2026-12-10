@@ -108,6 +108,8 @@ function renderGrid() {
     const anySale = vs.some((v) => v.sale_price != null && Number(v.sale_price) < Number(v.price));
     return `
       <div class="card" role="button" tabindex="0" data-id="${h(p.id)}">
+        <div class="pic">${picHtml(p)}</div>
+        <div class="card-body">
         <h3>${h(pick(p, "name"))}</h3>
         ${anySale || (totalLeft != null && totalLeft <= 5) ? `<div class="tags">
           ${anySale ? `<span class="tag red">${h(t("sale"))}</span>` : ""}
@@ -117,7 +119,7 @@ function renderGrid() {
           <span class="price">${priceHtml(cheapest)}${vs.length > 1 ? `<span class="from">${h(t("from"))}</span>` : ""}</span>
           <button class="btn small quick-add" type="button" data-add="${h(p.id)}">${h(t("addToCart"))}</button>
         </div>
-        <div class="pic">${picHtml(p)}</div>
+        </div>
       </div>`;
   }).join("");
   grid.querySelectorAll(".card").forEach((el) => {
