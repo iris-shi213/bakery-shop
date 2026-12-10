@@ -109,6 +109,7 @@ function renderGrid() {
     return `
       <div class="card" role="button" tabindex="0" data-id="${h(p.id)}">
         <div class="pic">${picHtml(p)}</div>
+        <span class="details-chip" aria-hidden="true">${h(t("details"))}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span>
         ${anySale || (totalLeft != null && totalLeft <= 5) ? `<div class="tags">
           ${anySale ? `<span class="tag red">${h(t("sale"))}</span>` : ""}
           ${totalLeft != null && totalLeft <= 5 ? `<span class="tag">${h(t("onlyLeft", { n: totalLeft }))}</span>` : ""}
@@ -117,9 +118,7 @@ function renderGrid() {
           <div class="buy-line">
             <h3>${h(pick(p, "name"))}</h3>
             <span class="price">${priceHtml(cheapest)}${vs.length > 1 ? `<span class="from">${h(t("from"))}</span>` : ""}</span>
-            <button class="plus" type="button" data-add="${h(p.id)}" aria-label="${h(t("addToCart"))}">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
-            </button>
+            <span class="qty-slot" data-ctl="${h(p.id)}">${controlHtml(p)}</span>
           </div>
         </div>
       </div>`;
@@ -130,28 +129,96 @@ function renderGrid() {
       if ((e.key === "Enter" || e.key === " ") && e.target === el) { e.preventDefault(); openProduct(el.dataset.id); }
     });
   });
-  grid.querySelectorAll("[data-add]").forEach((b) => b.addEventListener("click", (e) => {
-    e.stopPropagation();
-    quickAdd(b.dataset.add);
-  }));
+  grid.querySelectorAll("[data-ctl]").forEach((slot) => {
+    slot.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const b = e.target.closest("button");
+      if (b) onControl(slot.dataset.ctl, b.dataset.act);
+    });
+    slot.addEventListener("keydown", (e) => e.stopPropagation());
+  });
 }
 
-// 只有一种规格时直接加 1 份；多种规格时打开详情让客户选
-function quickAdd(id) {
-  const p = products.find((x) => x.id === id);
-  if (!p) return;
-  const vs = p.variants.filter(available);
-  if (vs.length !== 1) return openProduct(id);
-  const v = vs[0];
+// ---------- 卡片上的数量按钮（类似 DoorDash） ----------
+// 没加过：白色 +；加过：黑色「1×」；点「1×」展开成 − 数量 +，3 秒不动自动收起
+let expandedId = null;
+let collapseTimer = null;
+
+const SVG_PLUS = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>`;
+const SVG_MINUS = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14"/></svg>`;
+
+function productQty(p) {
+  return (p.variants || []).reduce((s, v) => s + inCart(v.id), 0);
+}
+function singleVariant(p) {
+  const vs = (p.variants || []).filter(available);
+  return vs.length === 1 ? vs[0] : null;
+}
+
+function controlHtml(p) {
+  const n = productQty(p);
+  if (!n) {
+    return `<button class="plus" type="button" data-act="add" aria-label="${h(t("addToCart"))}">${SVG_PLUS}</button>`;
+  }
+  const v = singleVariant(p);
+  if (expandedId === p.id && v) {
+    const max = v.stock == null ? 99 : v.stock;
+    return `<span class="stepper-pill">
+      <button type="button" data-act="dec" aria-label="${h(t("minus"))}">${SVG_MINUS}</button>
+      <span class="n" aria-live="polite">${n}</span>
+      <button type="button" data-act="inc" aria-label="${h(t("plus"))}" ${n >= max ? "disabled" : ""}>${SVG_PLUS}</button>
+    </span>`;
+  }
+  return `<button class="qty-pill" type="button" data-act="expand" aria-label="${h(t("inCartN", { n }))}">${n}×</button>`;
+}
+
+function updateControls() {
+  document.querySelectorAll("[data-ctl]").forEach((slot) => {
+    const p = products.find((x) => x.id === slot.dataset.ctl);
+    if (p) slot.innerHTML = controlHtml(p);
+  });
+}
+
+function armCollapse() {
+  clearTimeout(collapseTimer);
+  collapseTimer = setTimeout(() => { expandedId = null; updateControls(); }, 3000);
+}
+
+function changeQty(v, delta) {
   const max = v.stock == null ? 99 : v.stock;
-  if (inCart(v.id) >= max) return toast(t("allInCart"));
   const line = cart.find((c) => c.variantId === v.id);
-  if (line) line.qty += 1;
-  else cart.push({ variantId: v.id, qty: 1 });
+  const next = Math.min(Math.max((line?.qty || 0) + delta, 0), max);
+  if (line) line.qty = next;
+  else if (next > 0) cart.push({ variantId: v.id, qty: next });
+  cart = cart.filter((c) => c.qty > 0);
   saveCart();
   renderCartBar();
-  toast(t("added"));
 }
+
+function onControl(id, act) {
+  const p = products.find((x) => x.id === id);
+  if (!p) return;
+  const v = singleVariant(p);
+  // 多规格：不知道加哪个规格，打开详情让客户选
+  if (!v) return openProduct(id);
+  if (act === "add") {
+    changeQty(v, 1);
+  } else if (act === "expand") {
+    expandedId = id;
+    updateControls();
+    armCollapse();
+  } else if (act === "inc" || act === "dec") {
+    changeQty(v, act === "inc" ? 1 : -1);
+    if (productQty(p) === 0) expandedId = null;
+    updateControls();
+    if (expandedId) armCollapse();
+  }
+}
+
+// 点卡片其他地方时收起展开的数量按钮
+document.addEventListener("click", (e) => {
+  if (expandedId && !e.target.closest(".qty-slot")) { expandedId = null; updateControls(); }
+});
 
 function inCart(variantId) {
   return cart.find((c) => c.variantId === variantId)?.qty || 0;
@@ -266,6 +333,7 @@ function renderCartBar() {
   const b = $("#cartBadge");
   b.textContent = count;
   b.classList.toggle("hidden", count === 0);
+  updateControls();
 }
 
 function remainingFor(d) {
