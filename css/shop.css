@@ -179,6 +179,21 @@ main { max-width: 760px; margin: 0 auto; padding: 14px 14px; }
 .total-row .price { font-size: 38px; color: var(--ink); }
 .err { background: #f6d9d3; color: #a1402f; padding: 10px 12px; border-radius: 12px; font-size: 14px; margin-bottom: 12px; }
 
+/* 我的订单 */
+.order-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 14px 0; border-bottom: 1px solid var(--line);
+}
+.order-row.tap { cursor: pointer; }
+.order-row b { font-size: 16px; }
+.order-row small { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
+.order-row .r-right { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.order-row .price { font-size: 20px; }
+.lookup { margin-top: 8px; }
+.back-btn { border: 0; background: none; color: var(--ink); font-size: 16px; padding: 8px 0; min-height: 44px; }
+.od-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.od-head h2 { font-size: 32px; font-weight: 400; margin: 0; }
+
 /* 下单成功 */
 .done { text-align: center; padding: 8px 4px; }
 .done .big { font-size: 44px; }
