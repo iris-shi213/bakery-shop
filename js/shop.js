@@ -8,6 +8,7 @@ const picHtml = (p) => safeImg(p.image_url)
 
 const CART_KEY = "bakery-cart-v1";
 const CONTACT_KEY = "bakery-contact-v1";
+const MY_ORDERS_KEY = "bakery-my-orders-v1";
 const $ = (s) => document.querySelector(s);
 
 let api, settings = {}, products = [], pickupDates = [];
@@ -435,6 +436,7 @@ function openCheckout() {
     try {
       const res = await api.placeOrder({ name, contact, note, pickupId: chosenDate, items: cart });
       try { localStorage.setItem(CONTACT_KEY, JSON.stringify({ name, contact })); } catch {}
+      rememberOrder(res.order_no, contact);
       const snapshot = cart.map((c) => ({ ...findVariant(c.variantId), qty: c.qty }));
       cart = [];
       saveCart();
@@ -488,8 +490,113 @@ function showDone(res, lines, name) {
       <div class="r" style="border-top:1px solid var(--line);margin-top:6px;padding-top:8px"><span>${h(t("total"))}</span><b class="price">${money(res.total)}</b></div>
     </div>
     ${payInfo ? `<div class="pay"><b>${h(t("payment"))}</b>${h(payInfo)}</div>` : ""}
-    <button class="btn block secondary" style="margin-top:16px" id="okBtn">${h(t("ok"))}</button>`);
+    <p class="hint" style="text-align:center;margin:14px 0 0">${h(t("seeMyOrders"))}</p>
+    <button class="btn block secondary" style="margin-top:12px" id="okBtn">${h(t("ok"))}</button>`);
   sheet.querySelector("#okBtn").onclick = closeSheet;
+}
+
+// ---------- 我的订单 ----------
+// 本机记住下过的订单号和联系方式；每次打开都向服务器查最新状态
+function myOrders() {
+  try { return JSON.parse(localStorage.getItem(MY_ORDERS_KEY)) || []; } catch { return []; }
+}
+function saveMyOrders(list) {
+  try { localStorage.setItem(MY_ORDERS_KEY, JSON.stringify(list.slice(0, 30))); } catch {}
+}
+function rememberOrder(orderNo, contact) {
+  const list = myOrders().filter((o) => o.order_no !== orderNo);
+  list.unshift({ order_no: orderNo, contact, saved_at: new Date().toISOString() });
+  saveMyOrders(list);
+}
+function forgetOrder(orderNo) {
+  saveMyOrders(myOrders().filter((o) => o.order_no !== orderNo));
+}
+
+const itemName = (it) => {
+  const en = getLang() === "en";
+  const pn = (en && it.product_name_en) || it.product_name;
+  const vn = (en && it.variant_name_en) || it.variant_name;
+  return pn + (vn ? " · " + vn : "");
+};
+const pickupText = (o) => {
+  const label = getLang() === "en" && o.pickup_label_en ? o.pickup_label_en : (o.pickup_label || "");
+  return formatDateL(o.pickup_date) + (label ? " " + label : "");
+};
+const statusTag = (st) => {
+  const cls = { pending: "", paid: "ok", done: "grey", cancelled: "red" }[st] ?? "grey";
+  return `<span class="tag ${cls}">${h(t("status_" + st))}</span>`;
+};
+
+async function openMyOrders() {
+  const saved = myOrders();
+  let contact = "";
+  try { contact = (JSON.parse(localStorage.getItem(CONTACT_KEY)) || {}).contact || ""; } catch {}
+  const sheet = openSheet(`
+    <div class="sheet-head"><h2>${h(t("myOrders"))}</h2><button class="close-x" aria-label="${h(t("close"))}">×</button></div>
+    <div id="olist">${saved.length
+      ? saved.map((o) => `<div class="order-row" data-no="${h(o.order_no)}"><div><b>#${h(o.order_no)}</b><small>${h(t("lookingUp"))}</small></div></div>`).join("")
+      : `<p class="hint">${h(t("noOrdersYet"))}</p>`}</div>
+    <div class="lookup">
+      <div class="section-title">${h(t("lookupTitle"))}</div>
+      <p class="hint" style="margin:-4px 0 10px">${h(t("lookupHint"))}</p>
+      <label class="field"><span>${h(t("orderNo"))}</span><input id="lkNo" inputmode="numeric" maxlength="10" placeholder="${h(t("orderNoPh"))}"></label>
+      <label class="field"><span>${h(t("contact"))}</span><input id="lkContact" maxlength="100" value="${h(contact)}"></label>
+      <div id="lkErr" class="err hidden"></div>
+      <button class="btn block" id="lkBtn">${h(t("lookup"))}</button>
+    </div>`);
+  sheet.querySelector(".close-x").onclick = closeSheet;
+
+  // 逐个查最新状态
+  saved.forEach(async (s) => {
+    let o = null;
+    try { o = await api.lookupOrder(s.order_no, s.contact); } catch {}
+    const row = sheet.querySelector(`.order-row[data-no="${CSS.escape(s.order_no)}"]`);
+    if (!row) return;
+    if (!o) {
+      row.innerHTML = `<div><b>#${h(s.order_no)}</b><small>${h(t("notFoundShort"))}</small></div><button class="btn small ghost" data-rm>${h(t("remove"))}</button>`;
+      row.querySelector("[data-rm]").onclick = (e) => { e.stopPropagation(); forgetOrder(s.order_no); row.remove(); };
+      return;
+    }
+    row.innerHTML = `<div><b>#${h(o.order_no)}</b><small>${h(t("pickup"))} ${h(pickupText(o))}</small></div>
+      <div class="r-right">${statusTag(o.status)}<span class="price">${money(o.total)}</span></div>`;
+    row.classList.add("tap");
+    row.onclick = () => showOrderDetail(o);
+  });
+
+  sheet.querySelector("#lkBtn").onclick = async () => {
+    const no = sheet.querySelector("#lkNo").value.trim();
+    const c = sheet.querySelector("#lkContact").value.trim();
+    const err = sheet.querySelector("#lkErr");
+    err.classList.add("hidden");
+    if (!no || !c) { err.textContent = t("notFound"); err.classList.remove("hidden"); return; }
+    const btn = sheet.querySelector("#lkBtn");
+    btn.disabled = true; btn.textContent = t("lookingUp");
+    let o = null;
+    try { o = await api.lookupOrder(no, c); } catch {}
+    btn.disabled = false; btn.textContent = t("lookup");
+    if (!o) { err.textContent = t("notFound"); err.classList.remove("hidden"); return; }
+    rememberOrder(o.order_no, c);
+    showOrderDetail(o);
+  };
+}
+
+function showOrderDetail(o) {
+  const payInfo = pick(settings, "payment_info");
+  const created = new Date(o.created_at);
+  const createdText = created.toLocaleString(getLang() === "en" ? "en-US" : "zh-CN", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  const sheet = openSheet(`
+    <div class="sheet-head"><button class="back-btn" id="backBtn">‹ ${h(t("back"))}</button><button class="close-x" aria-label="${h(t("close"))}">×</button></div>
+    <div class="od-head"><h2 class="serif">#${h(o.order_no)}</h2>${statusTag(o.status)}</div>
+    <p class="hint" style="margin:4px 0 0">${h(t("hint_" + o.status))}</p>
+    <div class="receipt">
+      <div class="r"><span>${h(t("pickup"))}</span><span>${h(pickupText(o))}</span></div>
+      <div class="r"><span>${h(t("orderedAt"))}</span><span>${h(createdText)}</span></div>
+      ${(o.items || []).map((it) => `<div class="r"><span>${h(itemName(it))} ×${it.qty}</span><span>${money(it.unit_price * it.qty)}</span></div>`).join("")}
+      <div class="r" style="border-top:1px solid var(--line);margin-top:6px;padding-top:8px"><span>${h(t("total"))}</span><b class="price">${money(o.total)}</b></div>
+    </div>
+    ${o.status === "pending" && payInfo ? `<div class="pay"><b>${h(t("payment"))}</b>${h(payInfo)}</div>` : ""}`);
+  sheet.querySelector(".close-x").onclick = closeSheet;
+  sheet.querySelector("#backBtn").onclick = openMyOrders;
 }
 
 // ---------- 启动 ----------
@@ -525,6 +632,7 @@ async function load(quiet) {
   if (IS_DEMO) $("#demoBar").classList.remove("hidden");
   $("#checkoutBtn").onclick = openCheckout;
   $("#cartSum").onclick = openCheckout;
+  $("#ordersBtn").onclick = openMyOrders;
   $("#cartBtn").onclick = () => { if (cartTotals().count) openCheckout(); else toast(t("E_EMPTY")); };
   await load();
 })();

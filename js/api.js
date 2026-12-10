@@ -77,6 +77,10 @@ async function supabaseApi() {
       }));
     },
 
+    async lookupOrder(orderNo, contact) {
+      return must(await sb.rpc("lookup_order", { p_order_no: orderNo, p_contact: contact }));
+    },
+
     // ----- 后台 -----
     async session() {
       const { data } = await sb.auth.getSession();
@@ -276,6 +280,24 @@ function demoApi() {
       return { order_no, total, pickup_date: pick.date, pickup_label: pick.label, pickup_label_en: pick.label_en || "" };
     },
 
+    async lookupOrder(orderNo, contact) {
+      await wait();
+      const s = load();
+      const no = String(orderNo || "").trim().replace(/^#/, "");
+      const o = s.orders.find((x) => x.order_no === no && normContact(x.contact) === normContact(contact));
+      if (!o) return null;
+      const pick = s.pickupDates.find((d) => d.id === o.pickup_date_id);
+      return {
+        order_no: o.order_no, status: o.status, pickup_date: o.pickup_date, pickup_label: o.pickup_label,
+        pickup_label_en: pick?.label_en || "", total: o.total, created_at: o.created_at,
+        items: o.order_items.map((it) => {
+          let p = null, v = null;
+          s.products.forEach((pp) => pp.variants.forEach((vv) => { if (vv.id === it.variant_id) { p = pp; v = vv; } }));
+          return { ...it, product_name_en: p?.name_en || "", variant_name_en: v?.name_en || "" };
+        }),
+      };
+    },
+
     async session() { return signedIn ? { demo: true } : null; },
     async signIn() {
       signedIn = true;
@@ -374,6 +396,12 @@ let _api;
 export function getApi() {
   if (!_api) _api = IS_DEMO ? Promise.resolve(demoApi()) : supabaseApi();
   return _api;
+}
+
+// 和数据库 norm_contact 一样的规则
+export function normContact(t) {
+  const x = String(t || "").toLowerCase().replace(/[\s\-().+]/g, "");
+  return /^1\d{10}$/.test(x) ? x.slice(1) : x;
 }
 
 export function clampPct(v) {
