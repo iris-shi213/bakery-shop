@@ -93,6 +93,7 @@ async function supabaseApi() {
     async saveProduct(p) {
       const row = {
         name: p.name, description: p.description || "", image_url: p.image_url || null,
+        image_focus_x: clampPct(p.image_focus_x), image_focus_y: clampPct(p.image_focus_y),
         name_en: p.name_en || "", description_en: p.description_en || "",
         active: !!p.active, sort: Number(p.sort) || 0,
       };
@@ -288,6 +289,7 @@ function demoApi() {
       const s = load();
       const row = {
         id: p.id || uid(), name: p.name, description: p.description || "", image_url: p.image_url || null,
+        image_focus_x: clampPct(p.image_focus_x), image_focus_y: clampPct(p.image_focus_y),
         name_en: p.name_en || "", description_en: p.description_en || "",
         active: !!p.active, sort: Number(p.sort) || 0, created_at: new Date().toISOString(),
         variants: p.variants.map((v, i) => ({
@@ -370,6 +372,16 @@ let _api;
 export function getApi() {
   if (!_api) _api = IS_DEMO ? Promise.resolve(demoApi()) : supabaseApi();
   return _api;
+}
+
+export function clampPct(v) {
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) ? Math.min(100, Math.max(0, n)) : 50;
+}
+
+// 图片裁切位置，给 <img> 的 style 用
+export function focusStyle(p) {
+  return `object-position:${clampPct(p?.image_focus_x ?? 50)}% ${clampPct(p?.image_focus_y ?? 50)}%`;
 }
 
 export function escapeHtml(s) {
