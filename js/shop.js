@@ -524,6 +524,7 @@ async function load(quiet) {
   api = await getApi();
   if (IS_DEMO) $("#demoBar").classList.remove("hidden");
   $("#checkoutBtn").onclick = openCheckout;
+  $("#cartSum").onclick = openCheckout;
   $("#cartBtn").onclick = () => { if (cartTotals().count) openCheckout(); else toast(t("E_EMPTY")); };
   await load();
 })();
