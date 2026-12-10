@@ -1,0 +1,470 @@
+import { getApi, IS_DEMO, money, formatDate, todayLA, escapeHtml as h, safeImg } from "./api.js";
+
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+let api;
+let tab = "orders";
+const STATUS = {
+  pending: { t: "待付款", cls: "" },
+  paid: { t: "已付款", cls: "ok" },
+  done: { t: "已完成", cls: "grey" },
+  cancelled: { t: "已取消", cls: "red" },
+};
+
+function toast(msg) {
+  const t = document.createElement("div");
+  t.className = "toast";
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 2400);
+}
+const errMsg = (e) => String(e?.message || e || "出错了").replace(/^.*?ERROR:\s*/, "");
+
+function openSheet(inner) {
+  closeSheet();
+  const bd = document.createElement("div");
+  bd.className = "sheet-backdrop";
+  bd.id = "sheet";
+  bd.innerHTML = `<div class="sheet" role="dialog">${inner}</div>`;
+  document.body.appendChild(bd);
+  const sheet = bd.firstElementChild;
+  const x = $(".close-x", sheet);
+  if (x) x.onclick = closeSheet;
+  return sheet;
+}
+function closeSheet() { $("#sheet")?.remove(); }
+
+// ---------- 登录 ----------
+async function boot() {
+  api = await getApi();
+  if (IS_DEMO) {
+    $("#demoBar").classList.remove("hidden");
+    $("#loginHint").textContent = "演示模式：随便填邮箱和密码就能进。";
+  }
+  $("#loginBtn").onclick = doLogin;
+  $("#password").addEventListener("keydown", (e) => { if (e.key === "Enter") doLogin(); });
+  $("#logoutBtn").onclick = async () => { await api.signOut(); showLogin(); };
+  $$(".tabs button").forEach((b) => b.addEventListener("click", () => {
+    tab = b.dataset.tab;
+    $$(".tabs button").forEach((x) => x.classList.toggle("on", x === b));
+    render();
+  }));
+  const s = await api.session();
+  if (s && await api.isAdmin().catch(() => false)) showApp();
+  else showLogin();
+}
+
+function showLogin() {
+  $("#app").classList.add("hidden");
+  $("#login").classList.remove("hidden");
+}
+
+async function doLogin() {
+  const err = $("#loginErr");
+  err.classList.add("hidden");
+  const btn = $("#loginBtn");
+  btn.disabled = true;
+  try {
+    await api.signIn($("#email").value.trim(), $("#password").value);
+    if (!(await api.isAdmin())) {
+      await api.signOut();
+      throw new Error("这个账号不是管理员。请在 admins 表里加上这个邮箱。");
+    }
+    showApp();
+  } catch (e) {
+    const m = errMsg(e);
+    err.textContent = /Invalid login/i.test(m) ? "邮箱或密码不对" : m;
+    err.classList.remove("hidden");
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function showApp() {
+  $("#login").classList.add("hidden");
+  $("#app").classList.remove("hidden");
+  try {
+    const s = await api.getSettings();
+    $("#topName").textContent = s.shop_name || "小店后台";
+  } catch {}
+  render();
+}
+
+function render() {
+  const v = $("#view");
+  v.innerHTML = `<div class="empty-state">加载中…</div>`;
+  ({ orders: renderOrders, products: renderProducts, dates: renderDates, settings: renderSettings })[tab](v)
+    .catch((e) => { v.innerHTML = `<div class="err">${h(errMsg(e))}</div>`; });
+}
+
+// ---------- 订单 ----------
+let orderFilter = { date: "upcoming", status: "active" };
+
+async function renderOrders(v) {
+  const [orders, dates] = await Promise.all([api.listOrders(), api.listPickupDates()]);
+  const today = todayLA();
+  const dateOpts = [...new Set(orders.map((o) => o.pickup_date).filter(Boolean))].sort();
+
+  const list = orders.filter((o) => {
+    if (orderFilter.date === "upcoming" && !(o.pickup_date >= today)) return false;
+    if (!["upcoming", "all"].includes(orderFilter.date) && o.pickup_date !== orderFilter.date) return false;
+    if (orderFilter.status === "active" && o.status === "cancelled") return false;
+    if (!["active", "all"].includes(orderFilter.status) && o.status !== orderFilter.status) return false;
+    return true;
+  });
+
+  // 备货清单：当前筛选下、未取消的订单合计
+  const prep = {};
+  list.filter((o) => o.status !== "cancelled").forEach((o) => o.order_items.forEach((it) => {
+    const k = it.product_name + (it.variant_name ? " · " + it.variant_name : "");
+    prep[k] = (prep[k] || 0) + it.qty;
+  }));
+  const prepKeys = Object.keys(prep).sort();
+  const revenue = list.filter((o) => o.status !== "cancelled").reduce((s, o) => s + Number(o.total), 0);
+  const unpaid = list.filter((o) => o.status === "pending").length;
+
+  v.innerHTML = `
+    <div class="toolbar">
+      <select id="fDate">
+        <option value="upcoming">今天及以后取货</option>
+        <option value="all">全部日期</option>
+        ${dateOpts.map((d) => `<option value="${h(d)}">${h(formatDate(d))}</option>`).join("")}
+      </select>
+      <div class="chips">
+        ${[["active", "未取消"], ["pending", "待付款"], ["paid", "已付款"], ["done", "已完成"], ["cancelled", "已取消"], ["all", "全部"]]
+          .map(([k, t]) => `<button class="chip ${orderFilter.status === k ? "on" : ""}" data-s="${k}">${t}</button>`).join("")}
+      </div>
+    </div>
+    ${list.length ? `
+      <div class="panel">
+        <h3>备货清单 <span class="hint">（${list.filter((o) => o.status !== "cancelled").length} 单 · ${money(revenue)}${unpaid ? ` · ${unpaid} 单待付款` : ""}）</span></h3>
+        <div class="prep">${prepKeys.map((k) => `<span>${h(k)}</span><b>× ${prep[k]}</b>`).join("") || `<span class="hint">没有未取消的订单</span>`}</div>
+      </div>` : ""}
+    <div id="orders">
+      ${list.map(orderCard).join("") || `<div class="empty-state">${orders.length ? "没有符合条件的订单" : "还没有订单。把店铺链接发到微信群试试吧。"}</div>`}
+    </div>`;
+
+  const fd = $("#fDate", v);
+  fd.value = orderFilter.date;
+  if (fd.value !== orderFilter.date) { orderFilter.date = "all"; fd.value = "all"; }
+  fd.onchange = () => { orderFilter.date = fd.value; render(); };
+  $$("[data-s]", v).forEach((b) => b.onclick = () => { orderFilter.status = b.dataset.s; render(); });
+  $$("[data-act]", v).forEach((b) => b.onclick = async () => {
+    const st = b.dataset.act;
+    if (st === "cancelled" && !confirm("取消这个订单？库存和取货名额会自动退回。取消后不能恢复。")) return;
+    b.disabled = true;
+    try {
+      await api.setOrderStatus(b.dataset.id, st);
+      toast(`已标记为${STATUS[st].t}`);
+      render();
+    } catch (e) { toast(errMsg(e)); b.disabled = false; }
+  });
+  $$("[data-copy]", v).forEach((b) => b.onclick = () => {
+    const o = orders.find((x) => x.id === b.dataset.copy);
+    const text = [
+      `订单 #${o.order_no}`,
+      `取货：${formatDate(o.pickup_date)} ${o.pickup_label || ""}`.trim(),
+      ...o.order_items.map((it) => `${it.product_name}${it.variant_name ? " " + it.variant_name : ""} ×${it.qty}`),
+      `合计：${money(o.total)}`,
+    ].join("\n");
+    navigator.clipboard?.writeText(text).then(() => toast("已复制，可以直接发给客户"), () => toast("复制失败"));
+  });
+}
+
+function orderCard(o) {
+  const s = STATUS[o.status];
+  const t = new Date(o.created_at);
+  const created = `${t.getMonth() + 1}/${t.getDate()} ${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`;
+  const btn = (st, label, cls = "secondary") =>
+    `<button class="btn small ${cls}" data-act="${st}" data-id="${h(o.id)}">${label}</button>`;
+  return `
+    <div class="panel order ${o.status}">
+      <div class="top">
+        <div>
+          <div class="who">#${h(o.order_no)} · ${h(o.customer_name)}</div>
+          <div class="meta">${h(o.contact)}</div>
+          <div class="meta">取货：${h(formatDate(o.pickup_date))} ${h(o.pickup_label || "")} · 下单 ${created}</div>
+        </div>
+        <span class="tag ${s.cls}">${s.t}</span>
+      </div>
+      <ul>${o.order_items.map((it) => `<li><span>${h(it.product_name)}${it.variant_name ? " · " + h(it.variant_name) : ""} × ${it.qty}</span><span>${money(it.unit_price * it.qty)}</span></li>`).join("")}</ul>
+      ${o.note ? `<div class="note">备注：${h(o.note)}</div>` : ""}
+      <div class="bottom">
+        <b class="price">${money(o.total)}</b>
+        <div class="actions">
+          <button class="btn small ghost" data-copy="${h(o.id)}">复制</button>
+          ${o.status === "pending" ? btn("paid", "已收款") : ""}
+          ${o.status === "paid" ? btn("done", "已取货") : ""}
+          ${o.status === "done" ? btn("paid", "改回已付款", "ghost") : ""}
+          ${o.status !== "cancelled" ? btn("cancelled", "取消", "danger") : ""}
+        </div>
+      </div>
+    </div>`;
+}
+
+// ---------- 产品 ----------
+async function renderProducts(v) {
+  const products = await api.listProducts();
+  v.innerHTML = `
+    <div class="toolbar"><span class="hint">关掉开关 = 下架；库存全部为 0 时顾客端会自动隐藏。</span><span class="spacer"></span><button class="btn small" id="newP">+ 新增产品</button></div>
+    ${products.map((p) => {
+      const vs = (p.variants || []).sort((a, b) => a.sort - b.sort);
+      const soldOut = vs.length && vs.every((x) => x.stock === 0);
+      return `
+        <div class="panel prow">
+          ${safeImg(p.image_url) ? `<img src="${h(safeImg(p.image_url))}" alt="">` : `<div class="noimg"></div>`}
+          <div class="info">
+            <b>${h(p.name)} ${soldOut ? `<span class="tag grey">已售罄</span>` : ""}</b>
+            ${vs.map((x) => `<small>${h(x.name || "标准")}：${x.sale_price != null ? `${money(x.sale_price)}（原价 ${money(x.price)}）` : money(x.price)} · ${x.stock == null ? "不限量" : `库存 ${x.stock}`}</small>`).join("")}
+          </div>
+          <label class="switch" title="上架/下架"><input type="checkbox" data-toggle="${h(p.id)}" ${p.active ? "checked" : ""}><span></span></label>
+          <button class="btn small ghost" data-edit="${h(p.id)}">编辑</button>
+        </div>`;
+    }).join("") || `<div class="empty-state">还没有产品，点右上角新增一个。</div>`}`;
+
+  $("#newP", v).onclick = () => editProduct(null);
+  $$("[data-edit]", v).forEach((b) => b.onclick = () => editProduct(products.find((p) => p.id === b.dataset.edit)));
+  $$("[data-toggle]", v).forEach((c) => c.onchange = async () => {
+    try {
+      await api.setProductActive(c.dataset.toggle, c.checked);
+      toast(c.checked ? "已上架" : "已下架");
+    } catch (e) { toast(errMsg(e)); c.checked = !c.checked; }
+  });
+}
+
+function editProduct(p) {
+  const draft = p ? JSON.parse(JSON.stringify(p)) : {
+    name: "", description: "", image_url: "", active: true, sort: 0,
+    variants: [{ name: "", price: "", sale_price: "", stock: "" }],
+  };
+  draft.variants = (draft.variants || []).sort((a, b) => a.sort - b.sort);
+  if (!draft.variants.length) draft.variants.push({ name: "", price: "", sale_price: "", stock: "" });
+
+  const sheet = openSheet(`
+    <div class="sheet-head"><h2>${p ? "编辑产品" : "新增产品"}</h2><button class="close-x" aria-label="关闭">×</button></div>
+    <label class="img-drop" id="imgDrop"><span id="imgTxt">点这里上传照片<br><small>建议正方形，手机拍的也可以，会自动压缩</small></span>
+      <input type="file" accept="image/*" id="imgInput" hidden></label>
+    <label class="field"><span>产品名称</span><input id="pName" maxlength="60" value="${h(draft.name)}"></label>
+    <label class="field"><span>介绍（选填）</span><textarea id="pDesc" maxlength="500">${h(draft.description)}</textarea></label>
+    <div class="section-title" style="font-weight:700;margin:6px 0 8px">规格与价格</div>
+    <div class="vhead"><span>规格名</span><span>价格</span><span>活动价</span><span>库存</span><span></span></div>
+    <div id="vrows"></div>
+    <button class="btn small secondary" id="addV">+ 加一个规格</button>
+    <p class="hint">只有一种规格时，规格名可以留空。活动价留空 = 不打折。库存留空 = 不限量，填 0 = 售罄。</p>
+    <label class="field" style="margin-top:14px"><span>排序（数字小的排前面）</span><input id="pSort" type="number" inputmode="numeric" value="${h(draft.sort)}"></label>
+    <label class="check"><input type="checkbox" id="pActive" ${draft.active ? "checked" : ""}> 上架（顾客能看到）</label>
+    <div id="pErr" class="err hidden"></div>
+    <div class="row-btns">
+      ${p ? `<button class="btn danger" id="delP">删除</button>` : ""}
+      <button class="btn" id="saveP">保存</button>
+    </div>`);
+
+  const drop = $("#imgDrop", sheet);
+  const showImg = () => {
+    const u = safeImg(draft.image_url);
+    drop.style.backgroundImage = u ? `url("${u.replace(/"/g, "%22")}")` : "";
+    drop.classList.toggle("has", !!u);
+  };
+  showImg();
+  $("#imgInput", sheet).onchange = async (e) => {
+    const f = e.target.files[0];
+    if (!f) return;
+    $("#imgTxt", sheet).textContent = "上传中…";
+    drop.classList.remove("has");
+    try {
+      draft.image_url = await api.uploadImage(f);
+      showImg();
+    } catch (er) { toast("上传失败：" + errMsg(er)); }
+    $("#imgTxt", sheet).innerHTML = "点这里上传照片";
+  };
+
+  const vrows = $("#vrows", sheet);
+  const syncFromInputs = () => {
+    $$(".vrow", vrows).forEach((row, i) => {
+      const [n, pr, sp, st] = $$("input", row).map((x) => x.value.trim());
+      Object.assign(draft.variants[i], { name: n, price: pr, sale_price: sp, stock: st });
+    });
+  };
+  const renderV = () => {
+    vrows.innerHTML = draft.variants.map((x, i) => `
+      <div class="vrow">
+        <input placeholder="如 6寸" maxlength="30" value="${h(x.name ?? "")}">
+        <input type="number" inputmode="decimal" step="0.01" min="0" placeholder="0" value="${h(x.price ?? "")}">
+        <input type="number" inputmode="decimal" step="0.01" min="0" placeholder="—" value="${h(x.sale_price ?? "")}">
+        <input type="number" inputmode="numeric" step="1" min="0" placeholder="不限" value="${h(x.stock ?? "")}">
+        <button class="rm" data-rm="${i}" ${draft.variants.length === 1 ? "disabled" : ""} aria-label="删除规格">×</button>
+      </div>`).join("");
+    $$("[data-rm]", vrows).forEach((b) => b.onclick = () => {
+      syncFromInputs();
+      draft.variants.splice(Number(b.dataset.rm), 1);
+      renderV();
+    });
+  };
+  renderV();
+  $("#addV", sheet).onclick = () => {
+    syncFromInputs();
+    draft.variants.push({ name: "", price: "", sale_price: "", stock: "" });
+    renderV();
+  };
+
+  $("#saveP", sheet).onclick = async () => {
+    syncFromInputs();
+    const err = $("#pErr", sheet);
+    const fail = (m) => { err.textContent = m; err.classList.remove("hidden"); };
+    err.classList.add("hidden");
+    draft.name = $("#pName", sheet).value.trim();
+    draft.description = $("#pDesc", sheet).value.trim();
+    draft.sort = $("#pSort", sheet).value || 0;
+    draft.active = $("#pActive", sheet).checked;
+    if (!draft.name) return fail("请填写产品名称");
+    for (const x of draft.variants) {
+      if (x.price === "" || isNaN(Number(x.price)) || Number(x.price) < 0) return fail("每个规格都要填价格");
+      if (x.sale_price !== "" && (isNaN(Number(x.sale_price)) || Number(x.sale_price) < 0)) return fail("活动价格式不对");
+      if (x.sale_price !== "" && Number(x.sale_price) >= Number(x.price)) return fail("活动价要比原价低，不打折就留空");
+      if (x.stock !== "" && (!Number.isInteger(Number(x.stock)) || Number(x.stock) < 0)) return fail("库存要填 0 或正整数，不限量就留空");
+    }
+    if (draft.variants.length > 1 && draft.variants.some((x) => !x.name)) return fail("有多个规格时，每个都要起个名字");
+    const btn = $("#saveP", sheet);
+    btn.disabled = true;
+    try {
+      await api.saveProduct(draft);
+      closeSheet();
+      toast("已保存");
+      render();
+    } catch (e) { fail(errMsg(e)); btn.disabled = false; }
+  };
+  const del = $("#delP", sheet);
+  if (del) del.onclick = async () => {
+    if (!confirm(`删除「${p.name}」？已有订单不受影响。只是暂时不卖的话，用下架开关就好。`)) return;
+    try {
+      await api.deleteProduct(p.id);
+      closeSheet();
+      toast("已删除");
+      render();
+    } catch (e) { toast(errMsg(e)); }
+  };
+}
+
+// ---------- 取货日期 ----------
+async function renderDates(v) {
+  const dates = await api.listPickupDates();
+  const today = todayLA();
+  v.innerHTML = `
+    <div class="panel">
+      <h3>新增取货日期</h3>
+      <div class="date-form">
+        <label class="field"><span>日期</span><input type="date" id="dDate" min="${today}"></label>
+        <label class="field"><span>时间段（选填）</span><input id="dLabel" maxlength="40" placeholder="如 下午 2–5 点"></label>
+        <label class="field"><span>当天限量（件）</span><input id="dCap" type="number" inputmode="numeric" min="0" placeholder="不限"></label>
+        <button class="btn" id="addD">添加</button>
+      </div>
+      <p class="hint">限量按“件数”算，所有产品加起来。比如填 20，这天最多接 20 件。</p>
+    </div>
+    ${dates.map((d) => {
+      const past = d.date < today;
+      const pct = d.capacity ? Math.min(100, Math.round((d.booked / d.capacity) * 100)) : null;
+      return `
+        <div class="panel prow" style="${past ? "opacity:.5" : ""}">
+          <div class="info">
+            <b>${h(formatDate(d.date))} ${d.label ? `<span class="hint">${h(d.label)}</span>` : ""} ${past ? `<span class="tag grey">已过</span>` : ""}</b>
+            <small>已约 ${d.booked} 件 · ${d.capacity == null ? "不限量" : `上限 ${d.capacity} 件（${pct}%）`}</small>
+          </div>
+          <label class="switch" title="开放/关闭预约"><input type="checkbox" data-dt="${h(d.id)}" ${d.active ? "checked" : ""}><span></span></label>
+          <button class="btn small ghost" data-de="${h(d.id)}">编辑</button>
+        </div>`;
+    }).join("") || `<div class="empty-state">还没有取货日期。没有日期的话，顾客没法下单。</div>`}`;
+
+  $("#addD", v).onclick = async () => {
+    const date = $("#dDate", v).value;
+    if (!date) return toast("请选择日期");
+    const cap = $("#dCap", v).value.trim();
+    if (cap !== "" && (!Number.isInteger(Number(cap)) || Number(cap) < 0)) return toast("限量要填正整数");
+    try {
+      await api.savePickupDate({ date, label: $("#dLabel", v).value.trim(), capacity: cap, active: true });
+      toast("已添加");
+      render();
+    } catch (e) { toast(errMsg(e)); }
+  };
+  $$("[data-dt]", v).forEach((c) => c.onchange = async () => {
+    const d = dates.find((x) => x.id === c.dataset.dt);
+    try {
+      await api.savePickupDate({ ...d, active: c.checked });
+      toast(c.checked ? "已开放预约" : "已关闭预约");
+    } catch (e) { toast(errMsg(e)); c.checked = !c.checked; }
+  });
+  $$("[data-de]", v).forEach((b) => b.onclick = () => editDate(dates.find((x) => x.id === b.dataset.de)));
+}
+
+function editDate(d) {
+  const sheet = openSheet(`
+    <div class="sheet-head"><h2>编辑取货日期</h2><button class="close-x" aria-label="关闭">×</button></div>
+    <label class="field"><span>日期</span><input type="date" id="eDate" value="${h(d.date)}"></label>
+    <label class="field"><span>时间段（选填）</span><input id="eLabel" maxlength="40" value="${h(d.label)}"></label>
+    <label class="field"><span>当天限量（件）</span><input id="eCap" type="number" inputmode="numeric" min="0" placeholder="不限" value="${h(d.capacity ?? "")}">
+      <div class="hint">已经约了 ${d.booked} 件。上限改得比这个小也不会影响已下的单，只是不再接新单。</div></label>
+    <div class="row-btns">
+      <button class="btn danger" id="eDel">删除</button>
+      <button class="btn" id="eSave">保存</button>
+    </div>`);
+  $("#eSave", sheet).onclick = async () => {
+    const cap = $("#eCap", sheet).value.trim();
+    if (cap !== "" && (!Number.isInteger(Number(cap)) || Number(cap) < 0)) return toast("限量要填正整数");
+    try {
+      await api.savePickupDate({ ...d, date: $("#eDate", sheet).value, label: $("#eLabel", sheet).value.trim(), capacity: cap });
+      closeSheet();
+      toast("已保存");
+      render();
+    } catch (e) { toast(errMsg(e)); }
+  };
+  $("#eDel", sheet).onclick = async () => {
+    const msg = d.booked > 0
+      ? `这天已经有 ${d.booked} 件订单。删除后订单还在，但不会再关联到这个日期。只想停止接单的话，用开关关闭就好。确定删除？`
+      : "删除这个取货日期？";
+    if (!confirm(msg)) return;
+    try {
+      await api.deletePickupDate(d.id);
+      closeSheet();
+      toast("已删除");
+      render();
+    } catch (e) { toast(errMsg(e)); }
+  };
+}
+
+// ---------- 店铺设置 ----------
+async function renderSettings(v) {
+  const s = await api.getSettings();
+  v.innerHTML = `
+    <div class="panel">
+      <label class="field"><span>店名</span><input id="sName" maxlength="40" value="${h(s.shop_name)}"></label>
+      <label class="field"><span>一句话介绍</span><textarea id="sIntro" maxlength="300">${h(s.intro)}</textarea></label>
+      <label class="field"><span>公告（显示在菜单顶部，留空不显示）</span><textarea id="sNotice" maxlength="300">${h(s.notice)}</textarea></label>
+      <label class="field"><span>付款方式（客户下单后看到）</span><textarea id="sPay" maxlength="500" rows="4">${h(s.payment_info)}</textarea>
+        <div class="hint">比如 Zelle 邮箱 / Venmo 账号，提醒客户备注订单号。</div></label>
+      <button class="btn" id="saveS">保存</button>
+    </div>
+    <div class="panel">
+      <h3>微信分享卡片</h3>
+      <p class="hint" style="margin:0">分享卡片的标题、描述和封面图写在网站文件 index.html 顶部，不在这里改。具体看部署说明第 5 步。</p>
+    </div>
+    ${IS_DEMO ? `<div class="panel"><h3>演示数据</h3><button class="btn small ghost" id="reset">恢复成示例数据</button></div>` : ""}`;
+  $("#saveS", v).onclick = async () => {
+    try {
+      await api.saveSettings({
+        shop_name: $("#sName", v).value.trim() || "我的烘焙小店",
+        intro: $("#sIntro", v).value.trim(),
+        notice: $("#sNotice", v).value.trim(),
+        payment_info: $("#sPay", v).value.trim(),
+      });
+      $("#topName").textContent = $("#sName", v).value.trim();
+      toast("已保存");
+    } catch (e) { toast(errMsg(e)); }
+  };
+  const r = $("#reset", v);
+  if (r) r.onclick = () => {
+    if (!confirm("清空演示数据并恢复示例？")) return;
+    api.resetDemo();
+    location.reload();
+  };
+}
+
+boot();
