@@ -178,14 +178,25 @@ async function supabaseApi() {
         shop_name: s.shop_name, intro: s.intro, notice: s.notice, payment_info: s.payment_info,
         shop_name_en: s.shop_name_en || "", intro_en: s.intro_en || "",
         notice_en: s.notice_en || "", payment_info_en: s.payment_info_en || "",
+        pickup_area: s.pickup_area || "", pickup_area_en: s.pickup_area_en || "",
         updated_at: new Date().toISOString(),
       }).eq("id", 1));
+    },
+    async getPrivateSettings() {
+      const { data, error } = await sb.from("private_settings").select("*").eq("id", 1).maybeSingle();
+      if (error) throw new Error(error.message);
+      return data || { pickup_address: "", pickup_note: "", pickup_note_en: "" };
+    },
+    async savePrivateSettings(p) {
+      must(await sb.from("private_settings").upsert({
+        id: 1, pickup_address: p.pickup_address || "", pickup_note: p.pickup_note || "", pickup_note_en: p.pickup_note_en || "",
+      }));
     },
   };
 }
 
 // ---------------- 演示版本（数据存在 localStorage） ----------------
-const DEMO_KEY = "bakery-demo-v3";
+const DEMO_KEY = "bakery-demo-v4";
 
 function placeholder(label, bg) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600"><rect width="600" height="600" fill="${bg}"/><circle cx="300" cy="300" r="170" fill="#fff" opacity=".35"/><text x="300" y="330" font-size="84" text-anchor="middle" fill="#5a3d2b" font-family="PingFang SC, sans-serif">${label}</text></svg>`;
@@ -214,6 +225,8 @@ function seed() {
       notice: "本周六取货名额有限，下单后请按页面提示付款，订单才算确认。",
       notice_en: "Limited spots for Saturday pickup. Your order is confirmed once paid.",
       payment_info: "请在 24 小时内通过 Zelle 付款：\nyour-email@example.com（备注订单号）\n也可以微信转账给我。",
+      pickup_area: "UTC 附近（示例）",
+      pickup_area_en: "Near UTC (sample)",
       payment_info_en: "Please pay via Zelle within 24 hours:\nyour-email@example.com (include your order number)\nWeChat Pay also works.",
     },
     products: [
@@ -234,6 +247,11 @@ function seed() {
     ],
     orders: [],
     seq: 1001,
+    private: {
+      pickup_address: "Westfield UTC, 4545 La Jolla Village Dr, San Diego, CA 92122",
+      pickup_note: "示例：到了发微信，我下楼拿给你。",
+      pickup_note_en: "Sample: message me on WeChat when you arrive and I'll bring it down.",
+    },
   };
 }
 
@@ -317,6 +335,8 @@ function demoApi() {
         order_no: o.order_no, status: o.status, pickup_date: o.pickup_date, pickup_label: o.pickup_label,
         pickup_label_en: pick?.label_en || "", total: o.total, created_at: o.created_at,
         pickup_date_id: o.pickup_date_id, item_count: o.item_count,
+        pickup_address: s.private?.pickup_address || "", pickup_note: s.private?.pickup_note || "",
+        pickup_note_en: s.private?.pickup_note_en || "",
         items: o.order_items.map((it) => {
           let p = null, v = null;
           s.products.forEach((pp) => pp.variants.forEach((vv) => { if (vv.id === it.variant_id) { p = pp; v = vv; } }));
@@ -452,6 +472,12 @@ function demoApi() {
     async saveSettings(st) {
       const s = load();
       s.settings = { ...s.settings, ...st };
+      save(s);
+    },
+    async getPrivateSettings() { return clone(load().private || {}); },
+    async savePrivateSettings(p) {
+      const s = load();
+      s.private = { ...(s.private || {}), ...p };
       save(s);
     },
     resetDemo() { localStorage.removeItem(DEMO_KEY); },

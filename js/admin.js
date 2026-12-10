@@ -494,7 +494,7 @@ function editDate(d) {
 
 // ---------- 店铺设置 ----------
 async function renderSettings(v) {
-  const s = await api.getSettings();
+  const [s, ps] = await Promise.all([api.getSettings(), api.getPrivateSettings().catch(() => ({}))]);
   v.innerHTML = `
     <div class="panel">
       <h3>中文</h3>
@@ -514,6 +514,18 @@ async function renderSettings(v) {
       <button class="btn" id="saveS">保存（中英文一起）</button>
     </div>
     <div class="panel">
+      <h3>取货地点</h3>
+      <p class="hint" style="margin-top:0">「大概区域」所有人都能在菜单上看到；「详细地址」和「取货说明」只有下过单的客户能在订单里看到，并附地图。</p>
+      <label class="field"><span>大概区域（公开）</span><input id="pArea" maxlength="60" placeholder="例如 圣地亚哥 UTC 附近" value="${h(s.pickup_area || "")}"></label>
+      <label class="field"><span>Area (English, optional)</span><input id="pAreaEn" maxlength="80" placeholder="e.g. Near UTC, San Diego" value="${h(s.pickup_area_en || "")}"></label>
+      <label class="field"><span>详细地址（下单后才显示）</span><input id="pAddr" maxlength="200" placeholder="门牌号、街道、城市、邮编" value="${h(ps.pickup_address || "")}">
+        <div class="hint">按地图 App 能搜到的格式写，比如 1234 Example St, San Diego, CA 92122。</div></label>
+      <label class="field"><span>取货说明（选填）</span><textarea id="pNote" maxlength="300" placeholder="例如 到了发微信，我下楼拿给你；车停在访客车位">${h(ps.pickup_note || "")}</textarea></label>
+      <label class="field"><span>Pickup note (English, optional)</span><textarea id="pNoteEn" maxlength="400">${h(ps.pickup_note_en || "")}</textarea></label>
+      <div id="pMap"></div>
+      <button class="btn" id="savePick">保存取货地点</button>
+    </div>
+    <div class="panel">
       <h3>微信分享卡片</h3>
       <p class="hint" style="margin:0">分享卡片的标题、描述和封面图写在网站文件 index.html 顶部，不在这里改。具体看部署说明第 5 步。</p>
     </div>
@@ -529,8 +541,34 @@ async function renderSettings(v) {
         intro_en: $("#sIntroEn", v).value.trim(),
         notice_en: $("#sNoticeEn", v).value.trim(),
         payment_info_en: $("#sPayEn", v).value.trim(),
+        pickup_area: $("#pArea", v).value.trim(),
+        pickup_area_en: $("#pAreaEn", v).value.trim(),
       });
       $("#topName").textContent = $("#sName", v).value.trim();
+      toast("已保存");
+    } catch (e) { toast(errMsg(e)); }
+  };
+  const showMap = () => {
+    const a = $("#pAddr", v).value.trim();
+    $("#pMap", v).innerHTML = a
+      ? `<div class="map-prev"><iframe title="地图预览" loading="lazy" src="https://www.google.com/maps?q=${encodeURIComponent(a)}&output=embed"></iframe></div>`
+      : "";
+  };
+  showMap();
+  $("#pAddr", v).addEventListener("change", showMap);
+  $("#savePick", v).onclick = async () => {
+    try {
+      await api.saveSettings({
+        ...s,
+        pickup_area: $("#pArea", v).value.trim(),
+        pickup_area_en: $("#pAreaEn", v).value.trim(),
+      });
+      await api.savePrivateSettings({
+        pickup_address: $("#pAddr", v).value.trim(),
+        pickup_note: $("#pNote", v).value.trim(),
+        pickup_note_en: $("#pNoteEn", v).value.trim(),
+      });
+      showMap();
       toast("已保存");
     } catch (e) { toast(errMsg(e)); }
   };

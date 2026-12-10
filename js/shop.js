@@ -2,6 +2,34 @@ import { getApi, IS_DEMO, money, escapeHtml as h, safeImg, focusStyle, isOpenDat
 import { t, pick, getLang, setLang, formatDateL, dateParts, formatDeadline } from "./i18n.js";
 
 const BREAD_SVG = `<svg class="placeholder-bread" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 30c0-9 10-15 22-15s22 6 22 15c0 3-2 5-4 5v13a3 3 0 0 1-3 3H17a3 3 0 0 1-3-3V35c-2 0-4-2-4-5z"/><path d="M24 26l4 6M32 24l3 7M40 26l3 6"/></svg>`;
+const PIN_SVG = `<svg class="pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>`;
+
+// 取货地点：详细地址 + 说明 + 地图 + 打开地图 App 的按钮（只在下单后显示）
+function locationHtml(o) {
+  const addr = (o && o.pickup_address || "").trim();
+  if (!addr) return "";
+  const note = getLang() === "en" && o.pickup_note_en ? o.pickup_note_en : (o.pickup_note || "");
+  const q = encodeURIComponent(addr);
+  return `<div class="loc">
+    <b>${h(t("pickupSpot"))}</b>
+    <p class="addr">${h(addr)}</p>
+    ${note ? `<p class="hint">${h(note)}</p>` : ""}
+    <div class="map"><iframe title="${h(t("pickupSpot"))}" loading="lazy" referrerpolicy="no-referrer-when-downgrade"
+      src="https://www.google.com/maps?q=${q}&output=embed"></iframe></div>
+    <div class="loc-btns">
+      <a class="btn small secondary" href="https://www.google.com/maps/search/?api=1&query=${q}" target="_blank" rel="noopener">${h(t("openGoogle"))}</a>
+      <a class="btn small secondary" href="https://maps.apple.com/?q=${q}" target="_blank" rel="noopener">${h(t("openApple"))}</a>
+      <button class="btn small ghost" type="button" data-copy-addr="${h(addr)}">${h(t("copyAddr"))}</button>
+    </div>
+  </div>`;
+}
+function bindLocation(root) {
+  const b = root.querySelector("[data-copy-addr]");
+  if (b) b.onclick = () => {
+    navigator.clipboard?.writeText(b.dataset.copyAddr).then(() => toast(t("copied")), () => {});
+  };
+}
+
 const picHtml = (p) => safeImg(p.image_url)
   ? `<img src="${h(safeImg(p.image_url))}" alt="" loading="lazy" style="${focusStyle(p)}">`
   : BREAD_SVG;
@@ -95,6 +123,11 @@ function renderHeader() {
   const next = pickupDates.find((d) => remainingFor(d) > 0);
   np.textContent = next ? t("nextPickup", { date: formatDateL(next.date) }) : "";
   np.classList.toggle("hidden", !next);
+  const area = pick(settings, "pickup_area");
+  const ac = $("#areaChip");
+  ac.innerHTML = area ? `${PIN_SVG}<span>${h(t("pickupAreaChip", { area }))}</span>` : "";
+  ac.title = area ? t("addrAfterOrder") : "";
+  ac.classList.toggle("hidden", !area);
 }
 
 function renderGrid() {
@@ -442,7 +475,7 @@ function openCheckout() {
       cart = [];
       saveCart();
       renderCartBar();
-      showDone(res, snapshot, name);
+      showDone(res, snapshot, name, contact);
       load(); // 刷新库存
     } catch (e) {
       // 先按旧数据把错误翻译好（商品名要用刷新前的），再刷新库存
@@ -474,7 +507,7 @@ function errorText(raw) {
   }
 }
 
-function showDone(res, lines, name) {
+function showDone(res, lines, name, contact) {
   const payInfo = pick(settings, "payment_info");
   const label = getLang() === "en" && res.pickup_label_en ? res.pickup_label_en : (res.pickup_label || "");
   const sheet = openSheet(`
@@ -491,9 +524,15 @@ function showDone(res, lines, name) {
       <div class="r" style="border-top:1px solid var(--line);margin-top:6px;padding-top:8px"><span>${h(t("total"))}</span><b class="price">${money(res.total)}</b></div>
     </div>
     ${payInfo ? `<div class="pay"><b>${h(t("payment"))}</b>${h(payInfo)}</div>` : ""}
+    <div id="doneLoc"></div>
     <p class="hint" style="text-align:center;margin:14px 0 0">${h(t("seeMyOrders"))}</p>
     <button class="btn block secondary" style="margin-top:12px" id="okBtn">${h(t("ok"))}</button>`);
   sheet.querySelector("#okBtn").onclick = closeSheet;
+  // 详细地址不公开，下单成功后用订单号+联系方式去拿
+  api.lookupOrder(res.order_no, contact).then((o) => {
+    const box = sheet.querySelector("#doneLoc");
+    if (o && box && box.isConnected) { box.innerHTML = locationHtml(o); bindLocation(box); }
+  }).catch(() => {});
 }
 
 // ---------- 我的订单 ----------
@@ -616,7 +655,9 @@ function showOrderDetail(o, contact) {
       <div class="r" style="border-top:1px solid var(--line);margin-top:6px;padding-top:8px"><span>${h(t("total"))}</span><b class="price">${money(o.total)}</b></div>
     </div>
     ${manage}
-    ${o.status === "pending" && payInfo ? `<div class="pay"><b>${h(t("payment"))}</b>${h(payInfo)}</div>` : ""}`);
+    ${o.status === "pending" && payInfo ? `<div class="pay"><b>${h(t("payment"))}</b>${h(payInfo)}</div>` : ""}
+    ${active ? locationHtml(o) : ""}`);
+  bindLocation(sheet);
   sheet.querySelector(".close-x").onclick = closeSheet;
   sheet.querySelector("#backBtn").onclick = openMyOrders;
   if (!open) return;
