@@ -64,10 +64,9 @@ main { max-width: 760px; margin: 0 auto; padding: 14px 14px; }
   position: absolute; left: 0; right: 0; bottom: 0; padding: 64px 18px 16px;
   background: linear-gradient(to top, rgba(32, 11, 0, .88) 0%, rgba(32, 11, 0, .55) 55%, rgba(32, 11, 0, 0) 100%);
 }
-.card h3 { font-family: var(--serif); font-size: 22px; font-weight: 400; margin: 0; line-height: 1.2; color: #fff; text-wrap: balance; }
-.buy-line { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
-.buy-line .desc { flex: 1; min-width: 0; font-size: 14px; color: rgba(255, 255, 255, .85); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.card .price { font-size: 26px; line-height: 1; color: #fff; white-space: nowrap; flex: none; }
+.card h3 { flex: 1; min-width: 0; font-family: var(--serif); font-size: 22px; font-weight: 400; margin: 0; line-height: 1.2; color: #fff; text-wrap: balance; padding-bottom: 8px; }
+.buy-line { display: flex; align-items: flex-end; gap: 12px; }
+.card .price { font-size: 26px; line-height: 1; color: #fff; white-space: nowrap; flex: none; padding-bottom: 9px; }
 .card .price s { font-family: var(--font); color: rgba(255, 255, 255, .6); }
 .card .from { font-size: 12px; color: rgba(255, 255, 255, .75); font-family: var(--font); font-weight: 400; }
 .plus {
