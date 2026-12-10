@@ -470,7 +470,7 @@ async function renderSettings(v) {
   $("#saveS", v).onclick = async () => {
     try {
       await api.saveSettings({
-        shop_name: $("#sName", v).value.trim() || "我的烘焙小店",
+        shop_name: $("#sName", v).value.trim() || "周末烘焙接单",
         intro: $("#sIntro", v).value.trim(),
         notice: $("#sNotice", v).value.trim(),
         payment_info: $("#sPay", v).value.trim(),

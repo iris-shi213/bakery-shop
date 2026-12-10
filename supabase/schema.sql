@@ -6,7 +6,7 @@ create extension if not exists pgcrypto;
 -- ---------- 表 ----------
 create table if not exists settings (
   id int primary key default 1 check (id = 1),
-  shop_name text not null default '我的烘焙小店',
+  shop_name text not null default '周末烘焙接单',
   intro text not null default '',
   notice text not null default '',
   payment_info text not null default '',

@@ -4,13 +4,17 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <!-- 分享到微信时显示的标题、描述、封面图：部署前改成你自己的 -->
-  <title>Iris 的烘焙小屋 · 本周菜单 / Weekly Menu</title>
-  <meta name="description" content="每周现烤，少糖少油。点开选好口味和取货日期就能下单。">
-  <meta property="og:title" content="Iris 的烘焙小屋 · 本周菜单">
-  <meta property="og:description" content="每周现烤，少糖少油。点开选好口味和取货日期就能下单。">
-  <meta property="og:image" content="https://你的网址/share.jpg">
+  <title>周末烘焙接单 · 本周菜单</title>
+  <meta name="description" content="周末现烤面包，点开选好口味和取货日期就能下单。Weekend bakes, order online for pickup.">
+  <meta property="og:title" content="周末烘焙接单 · 本周菜单">
+  <meta property="og:description" content="周末现烤面包，点开选好口味和取货日期就能下单。Weekend bakes, order online for pickup.">
+  <meta property="og:image" content="https://bakeryorder213.netlify.app/share.jpg">
   <meta property="og:type" content="website">
+  <meta name="theme-color" content="#f7efe3">
   <link rel="icon" href="share.jpg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600&display=swap">
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/shop.css">
 </head>
@@ -18,12 +22,23 @@
   <!-- 微信抓取分享缩略图时常常用页面里第一张足够大的图，所以放一张隐藏的封面图 -->
   <div style="display:none"><img src="share.jpg" alt=""></div>
 
-  <header class="shop-head">
+  <div id="notice" class="notice-bar hidden"></div>
+
+  <header class="topbar">
+    <div class="logo" id="logo">周</div>
+    <div class="brand" id="shopName">　</div>
     <button id="langBtn" class="lang-btn" type="button">EN</button>
-    <h1 id="shopName">　</h1>
-    <p id="shopIntro" class="intro"></p>
-    <div id="notice" class="notice hidden"></div>
+    <button id="cartBtn" class="icon-btn" type="button" aria-label="购物车">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14l-1.2 11.1a2 2 0 0 1-2 1.9H8.2a2 2 0 0 1-2-1.9L5 8z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/></svg>
+      <span class="badge hidden" id="cartBadge">0</span>
+    </button>
   </header>
+
+  <section class="hero">
+    <p id="shopIntro" class="intro"></p>
+    <h1><span data-i18n="menu"></span><sup id="count"></sup></h1>
+    <div class="chip-row"><span id="nextPickup" class="chip-soft hidden"></span></div>
+  </section>
 
   <main>
     <div id="demoBar" class="demo-bar hidden"><span data-i18n="demo"></span><a href="admin.html" data-i18n="demoLink"></a></div>

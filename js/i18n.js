@@ -49,6 +49,15 @@ const DICT = {
     payment: "付款方式",
     ok: "好的",
     shopFallback: "烘焙小店",
+    nextPickup: "最近取货 {date}",
+    menu: "本周菜单",
+    cart: "购物车",
+    stock: "库存",
+    unlimited: "现做，不限量",
+    pcs: "{n} 份",
+    choose: "规格",
+    qty: "数量",
+    each: "单价",
     // 下单失败的提示
     E_CONTACT: "请填写称呼和联系方式",
     E_EMPTY: "购物车是空的",
@@ -109,6 +118,15 @@ const DICT = {
     payment: "How to pay",
     ok: "Got it",
     shopFallback: "Bakery",
+    nextPickup: "Next pickup {date}",
+    menu: "This week's menu",
+    cart: "Cart",
+    stock: "Stock",
+    unlimited: "Made to order",
+    pcs: "{n} left",
+    choose: "Option",
+    qty: "Quantity",
+    each: "Each",
     E_CONTACT: "Please enter your name and contact info",
     E_EMPTY: "Your cart is empty",
     E_TOO_MANY: "Too many items in one order",
@@ -167,6 +185,20 @@ export function formatDateL(iso) {
   }
   const wd = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"][dt.getDay()];
   return `${m}月${d}日 ${wd}`;
+}
+
+// 日期拆成 周几 / 几号 / 几月，给日期选择卡片用
+export function dateParts(iso) {
+  const [y, m, d] = iso.split("-").map(Number);
+  const dt = new Date(y, m - 1, d);
+  if (lang === "en") {
+    return {
+      wd: dt.toLocaleDateString("en-US", { weekday: "short" }),
+      day: String(d),
+      mon: dt.toLocaleDateString("en-US", { month: "short" }),
+    };
+  }
+  return { wd: ["周日", "周一", "周二", "周三", "周四", "周五", "周六"][dt.getDay()], day: String(d), mon: `${m}月` };
 }
 
 setLang(lang);

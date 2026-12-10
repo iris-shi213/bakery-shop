@@ -155,7 +155,7 @@ async function supabaseApi() {
 }
 
 // ---------------- 演示版本（数据存在 localStorage） ----------------
-const DEMO_KEY = "bakery-demo-v2";
+const DEMO_KEY = "bakery-demo-v3";
 
 function placeholder(label, bg) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600"><rect width="600" height="600" fill="${bg}"/><circle cx="300" cy="300" r="170" fill="#fff" opacity=".35"/><text x="300" y="330" font-size="84" text-anchor="middle" fill="#5a3d2b" font-family="PingFang SC, sans-serif">${label}</text></svg>`;
@@ -171,14 +171,14 @@ function addDays(iso, n) {
 function seed() {
   const t = todayLA();
   const p = (name, name_en, description, description_en, label, bg, variants, sort) => ({
-    id: uid(), name, name_en, description, description_en, image_url: placeholder(label, bg), active: true, sort,
+    id: uid(), name, name_en, description, description_en, image_url: label ? placeholder(label, bg) : null, active: true, sort,
     created_at: new Date().toISOString(),
     variants: variants.map((v, i) => ({ id: uid(), sort: i, sale_price: null, stock: null, name_en: "", ...v })),
   });
   return {
     settings: {
-      shop_name: "Iris 的烘焙小屋",
-      shop_name_en: "Iris's Little Bakery",
+      shop_name: "周末烘焙接单",
+      shop_name_en: "Weekend Bakes",
       intro: "每周现烤，少糖少油。圣地亚哥自取。",
       intro_en: "Baked fresh every week, less sugar and less oil. Pickup in San Diego.",
       notice: "本周六取货名额有限，下单后请按页面提示付款，订单才算确认。",
@@ -187,18 +187,15 @@ function seed() {
       payment_info_en: "Please pay via Zelle within 24 hours:\nyour-email@example.com (include your order number)\nWeChat Pay also works.",
     },
     products: [
-      p("巴斯克芝士蛋糕", "Basque Cheesecake", "焦香表面，内里流心。冷藏后口感更绵密。",
-        "Caramelized top with a creamy center. Even silkier when chilled.", "巴斯克", "#f3d9b1",
-        [{ name: "6寸", name_en: '6"', price: 32, stock: 6 }, { name: "8寸", name_en: '8"', price: 45, sale_price: 40, stock: 3 }], 1),
-      p("海盐可颂", "Sea Salt Croissant", "法国黄油，72 小时慢发酵，层次分明。",
-        "French butter, 72-hour slow ferment, flaky layers.", "可颂", "#f6e3c3",
-        [{ name: "单个", name_en: "Single", price: 4.5 }, { name: "4个装", name_en: "4 pcs", price: 16, stock: 10 }], 2),
-      p("抹茶红豆吐司", "Matcha Red Bean Loaf", "宇治抹茶粉 + 自熬蜜红豆。",
-        "Uji matcha with house-made sweet red beans.", "吐司", "#d9e5c3",
-        [{ name: "", price: 12, stock: 8 }], 3),
-      p("可露丽", "Canelés", "外壳脆、内里软糯，朗姆酒香。",
-        "Crisp shell, custardy inside, with a hint of rum.", "可露丽", "#e8c49a",
-        [{ name: "6个装", name_en: "6 pcs", price: 18, stock: 0 }], 4),
+      p("日式生吐司", "Japanese Milk Bread (Nama Shokupan)", "不用烤也能直接吃的柔软生吐司，奶香浓郁。",
+        "Soft, milky Japanese-style bread. Delicious even without toasting.", "", "",
+        [{ name: "", price: 6, stock: 12 }], 1),
+      p("香葱肉松吐司", "Scallion Pork Floss Toast", "香葱和肉松的咸香组合。",
+        "Savory scallion and pork floss.", "", "",
+        [{ name: "", price: 8, stock: 4 }], 2),
+      p("咸蛋黄肉松巴斯克", "Salted Egg Yolk & Pork Floss Basque Cheesecake", "咸蛋黄配肉松的咸口巴斯克芝士蛋糕。",
+        "A savory take on Basque cheesecake with salted egg yolk and pork floss.", "", "",
+        [{ name: "2个装", name_en: "2 pcs", price: 8, stock: null }], 3),
     ],
     pickupDates: [
       { id: uid(), date: addDays(t, 2), label: "下午 2–5 点", label_en: "2–5 PM", capacity: 20, booked: 14, active: true },

@@ -108,3 +108,7 @@ update products set name_en = 'Salted Egg Yolk & Pork Floss Basque Cheesecake',
   where name = '咸蛋黄肉松巴斯克' and name_en = '';
 update variants set name_en = '2 pcs'
   where name = '2个装' and name_en = '';
+
+-- 店名：只替换默认店名，你在后台改过的不会被覆盖
+update settings set shop_name = '周末烘焙接单' where id = 1 and shop_name = '我的烘焙小店';
+update settings set shop_name_en = 'Weekend Bakes' where id = 1 and shop_name_en = '';

@@ -1,5 +1,8 @@
 import { getApi, IS_DEMO, money, escapeHtml as h, safeImg } from "./api.js";
-import { t, pick, getLang, setLang, formatDateL } from "./i18n.js";
+import { t, pick, getLang, setLang, formatDateL, dateParts } from "./i18n.js";
+
+const BREAD_SVG = `<svg class="placeholder-bread" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 30c0-9 10-15 22-15s22 6 22 15c0 3-2 5-4 5v13a3 3 0 0 1-3 3H17a3 3 0 0 1-3-3V35c-2 0-4-2-4-5z"/><path d="M24 26l4 6M32 24l3 7M40 26l3 6"/></svg>`;
+const picHtml = (url) => safeImg(url) ? `<img src="${h(safeImg(url))}" alt="" loading="lazy">` : BREAD_SVG;
 
 const CART_KEY = "bakery-cart-v1";
 const CONTACT_KEY = "bakery-contact-v1";
@@ -78,37 +81,39 @@ function toggleLang() {
 function renderHeader() {
   const name = pick(settings, "shop_name") || t("shopFallback");
   $("#shopName").textContent = name;
+  $("#logo").textContent = Array.from(name)[0] || "B";
   document.title = name;
   $("#shopIntro").textContent = pick(settings, "intro");
   const n = $("#notice");
   const notice = pick(settings, "notice");
   n.textContent = notice;
   n.classList.toggle("hidden", !notice);
+  const np = $("#nextPickup");
+  const next = pickupDates.find((d) => remainingFor(d) > 0);
+  np.textContent = next ? t("nextPickup", { date: formatDateL(next.date) }) : "";
+  np.classList.toggle("hidden", !next);
 }
 
 function renderGrid() {
   const grid = $("#grid");
   const list = products.filter((p) => (p.variants || []).some(available));
   $("#empty").classList.toggle("hidden", list.length > 0);
-  grid.innerHTML = list.map((p) => {
+  $("#count").textContent = list.length || "";
+  grid.innerHTML = list.map((p, i) => {
     const vs = p.variants.filter(available).sort((a, b) => unitPrice(a) - unitPrice(b));
     const cheapest = vs[0];
     const totalLeft = vs.every((v) => v.stock != null) ? vs.reduce((s, v) => s + v.stock, 0) : null;
     const anySale = vs.some((v) => v.sale_price != null && Number(v.sale_price) < Number(v.price));
     return `
-      <button class="card" data-id="${h(p.id)}">
-        ${safeImg(p.image_url) ? `<img class="ph" src="${h(safeImg(p.image_url))}" alt="" loading="lazy">` : `<div class="ph"></div>`}
-        <div class="body">
-          <h3>${h(pick(p, "name"))}</h3>
-          <div>
-            ${anySale ? `<span class="tag red">${h(t("sale"))}</span> ` : ""}
-            ${totalLeft != null && totalLeft <= 5 ? `<span class="tag">${h(t("onlyLeft", { n: totalLeft }))}</span>` : ""}
-          </div>
-          <div class="row">
-            <span class="price">${priceHtml(cheapest)}${vs.length > 1 ? `<span class="from">${h(t("from"))}</span>` : ""}</span>
-            <span class="add">+</span>
-          </div>
-        </div>
+      <button class="card t${(i % 4) + 1}" data-id="${h(p.id)}">
+        <h3>${h(pick(p, "name"))}</h3>
+        <span class="price">${priceHtml(cheapest)}${vs.length > 1 ? `<span class="from">${h(t("from"))}</span>` : ""}</span>
+        ${anySale || (totalLeft != null && totalLeft <= 5) ? `<div class="tags">
+          ${anySale ? `<span class="tag red">${h(t("sale"))}</span>` : ""}
+          ${totalLeft != null && totalLeft <= 5 ? `<span class="tag">${h(t("onlyLeft", { n: totalLeft }))}</span>` : ""}
+        </div>` : ""}
+        <span class="cart-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14l-1.2 11.1a2 2 0 0 1-2 1.9H8.2a2 2 0 0 1-2-1.9L5 8z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/><path d="M12 13v4M10 15h4"/></svg></span>
+        <div class="pic">${picHtml(p.image_url)}</div>
       </button>`;
   }).join("");
   grid.querySelectorAll(".card").forEach((el) =>
@@ -126,22 +131,32 @@ function openProduct(id) {
   let sel = vs[0];
   let qty = 1;
   const desc = pick(p, "description");
+  const idx = products.filter((x) => (x.variants || []).some(available)).indexOf(p);
+  const tint = `var(--tint-${(Math.max(idx, 0) % 4) + 1})`;
+  const anySale = vs.some((v) => v.sale_price != null && Number(v.sale_price) < Number(v.price));
+  const next = pickupDates.find((d) => remainingFor(d) > 0);
   const sheet = openSheet(`
-    ${safeImg(p.image_url) ? `<img class="detail-img" src="${h(safeImg(p.image_url))}" alt="">` : ""}
-    <div class="sheet-head"><h2>${h(pick(p, "name"))}</h2><button class="close-x" aria-label="${h(t("close"))}">×</button></div>
+    <div class="detail-pic" style="background:${tint}">${picHtml(p.image_url)}</div>
+    <div class="sheet-head" style="align-items:flex-start"><h2 class="detail-title">${h(pick(p, "name"))}</h2><button class="close-x" aria-label="${h(t("close"))}">×</button></div>
+    ${anySale || vs.length > 1 ? `<div class="detail-tags">
+      ${anySale ? `<span class="tag red">${h(t("sale"))}</span>` : ""}
+      ${vs.length > 1 ? vs.map((v) => `<span class="tag blue">${h(vName(v) || t("standard"))}</span>`).join("") : ""}
+    </div>` : ""}
     ${desc ? `<p class="detail-desc">${h(desc)}</p>` : ""}
+    <div class="info-row"><span>${h(t("stock"))}</span><b id="left"></b></div>
+    ${next ? `<div class="info-row"><span>${h(t("pickup"))}</span><b>${h(formatDateL(next.date))}</b></div>` : ""}
     <div class="variants ${vs.length === 1 && !vs[0].name ? "hidden" : ""}">
       ${vs.map((v) => `
         <button class="variant" data-v="${h(v.id)}">
-          <div class="vn">${h(vName(v) || t("standard"))}</div>
-          <div class="vp price">${priceHtml(v)}</div>
+          <span class="vn">${h(vName(v) || t("standard"))}</span>
+          <span class="vp price">${priceHtml(v)}</span>
         </button>`).join("")}
     </div>
+    <div class="qty-row"><span>${h(t("qty"))}</span>
+      <div class="stepper"><button data-d="-1" aria-label="${h(t("minus"))}">−</button><span id="q">1</span><button data-d="1" aria-label="${h(t("plus"))}">+</button></div>
+    </div>
     <div class="buy-row">
-      <div>
-        <div class="stepper"><button data-d="-1" aria-label="${h(t("minus"))}">−</button><span id="q">1</span><button data-d="1" aria-label="${h(t("plus"))}">+</button></div>
-        <div class="hint" id="left"></div>
-      </div>
+      <span class="big-price" id="bigPrice"></span>
       <button class="btn" id="addBtn"></button>
     </div>`);
   sheet.querySelector(".close-x").onclick = closeSheet;
@@ -158,11 +173,12 @@ function openProduct(id) {
     sheet.querySelector('[data-d="-1"]').disabled = qty <= 1;
     sheet.querySelector('[data-d="1"]').disabled = qty >= m;
     sheet.querySelector("#left").textContent = sel.stock != null
-      ? (m === 0 ? t("allInCart") : t("left", { n: sel.stock }))
-      : "";
+      ? (m === 0 ? t("allInCart") : t("pcs", { n: sel.stock }))
+      : t("unlimited");
+    sheet.querySelector("#bigPrice").textContent = money(unitPrice(sel) * Math.max(qty, 1));
     const btn = sheet.querySelector("#addBtn");
     btn.disabled = m === 0;
-    btn.textContent = `${t("addToCart")} · ${money(unitPrice(sel) * Math.max(qty, 1))}`;
+    btn.textContent = t("addToCart");
   };
   sheet.querySelectorAll(".variant").forEach((b) => b.addEventListener("click", () => {
     sel = vs.find((v) => v.id === b.dataset.v);
@@ -214,6 +230,9 @@ function renderCartBar() {
   $("#cartBar").classList.toggle("hidden", count === 0);
   $("#cartCount").textContent = count;
   $("#cartTotal").textContent = money(total);
+  const b = $("#cartBadge");
+  b.textContent = count;
+  b.classList.toggle("hidden", count === 0);
 }
 
 function remainingFor(d) {
@@ -229,7 +248,7 @@ function openCheckout() {
     <div class="sheet-head"><h2>${h(t("confirmOrder"))}</h2><button class="close-x" aria-label="${h(t("close"))}">×</button></div>
     <div id="lines"></div>
     <div class="section-title">${h(t("pickupDate"))}</div>
-    <div class="dates" id="dates"></div>
+    <div id="dates"></div>
     <div class="section-title">${h(t("contactInfo"))}</div>
     <label class="field"><span>${h(t("yourName"))}</span><input id="fName" maxlength="50" autocomplete="name" value="${h(saved.name || "")}"></label>
     <label class="field"><span>${h(t("contact"))}</span><input id="fContact" maxlength="100" value="${h(saved.contact || "")}"></label>
@@ -248,7 +267,7 @@ function openCheckout() {
       const max = v.stock == null ? 99 : v.stock;
       return `
         <div class="cart-line">
-          ${safeImg(p.image_url) ? `<img src="${h(safeImg(p.image_url))}" alt="">` : `<img alt="">`}
+          <div class="thumb">${picHtml(p.image_url)}</div>
           <div class="info"><b>${h(pick(p, "name"))}</b><small>${h(vName(v))} ${money(unitPrice(v))}</small></div>
           <div class="stepper"><button data-c="${h(c.variantId)}" data-d="-1" aria-label="${h(t("minus"))}">−</button><span>${c.qty}</span><button data-c="${h(c.variantId)}" data-d="1" ${c.qty >= max ? "disabled" : ""} aria-label="${h(t("plus"))}">+</button></div>
         </div>`;
@@ -267,18 +286,29 @@ function openCheckout() {
     if (!pickupDates.length) {
       dates.innerHTML = `<div class="hint">${h(t("noDates"))}</div>`;
     } else {
-      dates.innerHTML = pickupDates.map((d) => {
-        const rem = remainingFor(d);
-        const ok = rem >= count;
-        const label = pick(d, "label");
-        const status = d.capacity == null ? "" :
-          rem === 0 ? `<span class="tag grey">${h(t("full"))}</span>` :
-          !ok ? `<span class="tag grey">${h(t("remainOnly", { n: rem }))}</span>` :
-          rem <= 5 ? `<span class="tag">${h(t("remain", { n: rem }))}</span>` : `<span class="tag ok">${h(t("available"))}</span>`;
-        return `<button class="date-opt ${chosenDate === d.id ? "on" : ""}" data-date="${h(d.id)}" ${ok ? "" : "disabled"}>
-          <span><b>${h(formatDateL(d.date))}</b>${label ? `<small>${h(label)}</small>` : ""}</span>${status}
+      if (!chosenDate) {
+        const first = pickupDates.find((d) => remainingFor(d) >= count);
+        if (first) chosenDate = first.id;
+      }
+      const chips = pickupDates.map((d) => {
+        const ok = remainingFor(d) >= count;
+        const dp = dateParts(d.date);
+        return `<button class="day ${chosenDate === d.id ? "on" : ""}" data-date="${h(d.id)}" ${ok ? "" : "disabled"}>
+          <span class="wd">${h(dp.wd)}</span><span class="dn">${h(dp.day)}</span><span class="mon">${h(dp.mon)}</span>
         </button>`;
       }).join("");
+      const cur = pickupDates.find((d) => d.id === chosenDate);
+      let info = "";
+      if (cur) {
+        const rem = remainingFor(cur);
+        const label = pick(cur, "label");
+        const status = cur.capacity == null ? "" :
+          rem <= 5 ? `<span class="tag">${h(t("remain", { n: rem }))}</span>` : `<span class="tag ok">${h(t("available"))}</span>`;
+        info = `<span class="lbl">${h(formatDateL(cur.date))}${label ? " · " + h(label) : ""}</span>${status}`;
+      } else {
+        info = `<span class="lbl">${h(t("full"))}</span>`;
+      }
+      dates.innerHTML = `<div class="day-scroll">${chips}</div><div class="day-info">${info}</div>`;
       dates.querySelectorAll("[data-date]").forEach((b) => b.addEventListener("click", () => {
         chosenDate = b.dataset.date;
         render();
@@ -393,5 +423,6 @@ async function load(quiet) {
   api = await getApi();
   if (IS_DEMO) $("#demoBar").classList.remove("hidden");
   $("#checkoutBtn").onclick = openCheckout;
+  $("#cartBtn").onclick = () => { if (cartTotals().count) openCheckout(); else toast(t("E_EMPTY")); };
   await load();
 })();
