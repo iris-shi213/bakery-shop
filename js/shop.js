@@ -1,7 +1,35 @@
-import { getApi, IS_DEMO, money, escapeHtml as h, safeImg, focusStyle } from "./api.js";
-import { t, pick, getLang, setLang, formatDateL, dateParts } from "./i18n.js";
+import { getApi, IS_DEMO, money, escapeHtml as h, safeImg, focusStyle, isOpenDate } from "./api.js";
+import { t, pick, getLang, setLang, formatDateL, dateParts, formatDeadline } from "./i18n.js";
 
 const BREAD_SVG = `<svg class="placeholder-bread" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 30c0-9 10-15 22-15s22 6 22 15c0 3-2 5-4 5v13a3 3 0 0 1-3 3H17a3 3 0 0 1-3-3V35c-2 0-4-2-4-5z"/><path d="M24 26l4 6M32 24l3 7M40 26l3 6"/></svg>`;
+const PIN_SVG = `<svg class="pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>`;
+
+// 取货地点：详细地址 + 说明 + 地图 + 打开地图 App 的按钮（只在下单后显示）
+function locationHtml(o) {
+  const addr = (o && o.pickup_address || "").trim();
+  if (!addr) return "";
+  const note = getLang() === "en" && o.pickup_note_en ? o.pickup_note_en : (o.pickup_note || "");
+  const q = encodeURIComponent(addr);
+  return `<div class="loc">
+    <b>${h(t("pickupSpot"))}</b>
+    <p class="addr">${h(addr)}</p>
+    ${note ? `<p class="hint">${h(note)}</p>` : ""}
+    <div class="map"><iframe title="${h(t("pickupSpot"))}" loading="lazy" referrerpolicy="no-referrer-when-downgrade"
+      src="https://www.google.com/maps?q=${q}&output=embed"></iframe></div>
+    <div class="loc-btns">
+      <a class="btn small secondary" href="https://www.google.com/maps/search/?api=1&query=${q}" target="_blank" rel="noopener">${h(t("openGoogle"))}</a>
+      <a class="btn small secondary" href="https://maps.apple.com/?q=${q}" target="_blank" rel="noopener">${h(t("openApple"))}</a>
+      <button class="btn small ghost" type="button" data-copy-addr="${h(addr)}">${h(t("copyAddr"))}</button>
+    </div>
+  </div>`;
+}
+function bindLocation(root) {
+  const b = root.querySelector("[data-copy-addr]");
+  if (b) b.onclick = () => {
+    navigator.clipboard?.writeText(b.dataset.copyAddr).then(() => toast(t("copied")), () => {});
+  };
+}
+
 const picHtml = (p) => safeImg(p.image_url)
   ? `<img src="${h(safeImg(p.image_url))}" alt="" loading="lazy" style="${focusStyle(p)}">`
   : BREAD_SVG;
@@ -95,6 +123,11 @@ function renderHeader() {
   const next = pickupDates.find((d) => remainingFor(d) > 0);
   np.textContent = next ? t("nextPickup", { date: formatDateL(next.date) }) : "";
   np.classList.toggle("hidden", !next);
+  const area = pick(settings, "pickup_area");
+  const ac = $("#areaChip");
+  ac.innerHTML = area ? `${PIN_SVG}<span>${h(t("pickupAreaChip", { area }))}</span>` : "";
+  ac.title = area ? t("addrAfterOrder") : "";
+  ac.classList.toggle("hidden", !area);
 }
 
 function renderGrid() {
@@ -410,7 +443,8 @@ function openCheckout() {
       } else {
         info = `<span class="lbl">${h(t("full"))}</span>`;
       }
-      dates.innerHTML = `<div class="day-scroll">${chips}</div><div class="day-info">${info}</div>`;
+      dates.innerHTML = `<div class="day-scroll">${chips}</div><div class="day-info">${info}</div>`
+        + (cur ? `<p class="hint" style="margin:6px 0 0">${h(t("changeBy", { deadline: formatDeadline(cur.date) }))}</p>` : "");
       dates.querySelectorAll("[data-date]").forEach((b) => b.addEventListener("click", () => {
         chosenDate = b.dataset.date;
         render();
@@ -441,7 +475,7 @@ function openCheckout() {
       cart = [];
       saveCart();
       renderCartBar();
-      showDone(res, snapshot, name);
+      showDone(res, snapshot, name, contact);
       load(); // 刷新库存
     } catch (e) {
       // 先按旧数据把错误翻译好（商品名要用刷新前的），再刷新库存
@@ -473,7 +507,7 @@ function errorText(raw) {
   }
 }
 
-function showDone(res, lines, name) {
+function showDone(res, lines, name, contact) {
   const payInfo = pick(settings, "payment_info");
   const label = getLang() === "en" && res.pickup_label_en ? res.pickup_label_en : (res.pickup_label || "");
   const sheet = openSheet(`
@@ -490,9 +524,15 @@ function showDone(res, lines, name) {
       <div class="r" style="border-top:1px solid var(--line);margin-top:6px;padding-top:8px"><span>${h(t("total"))}</span><b class="price">${money(res.total)}</b></div>
     </div>
     ${payInfo ? `<div class="pay"><b>${h(t("payment"))}</b>${h(payInfo)}</div>` : ""}
+    <div id="doneLoc"></div>
     <p class="hint" style="text-align:center;margin:14px 0 0">${h(t("seeMyOrders"))}</p>
     <button class="btn block secondary" style="margin-top:12px" id="okBtn">${h(t("ok"))}</button>`);
   sheet.querySelector("#okBtn").onclick = closeSheet;
+  // 详细地址不公开，下单成功后用订单号+联系方式去拿
+  api.lookupOrder(res.order_no, contact).then((o) => {
+    const box = sheet.querySelector("#doneLoc");
+    if (o && box && box.isConnected) { box.innerHTML = locationHtml(o); bindLocation(box); }
+  }).catch(() => {});
 }
 
 // ---------- 我的订单 ----------
@@ -560,7 +600,7 @@ async function openMyOrders() {
     row.innerHTML = `<div><b>#${h(o.order_no)}</b><small>${h(t("pickup"))} ${h(pickupText(o))}</small></div>
       <div class="r-right">${statusTag(o.status)}<span class="price">${money(o.total)}</span></div>`;
     row.classList.add("tap");
-    row.onclick = () => showOrderDetail(o);
+    row.onclick = () => showOrderDetail(o, s.contact);
   });
 
   sheet.querySelector("#lkBtn").onclick = async () => {
@@ -576,14 +616,34 @@ async function openMyOrders() {
     btn.disabled = false; btn.textContent = t("lookup");
     if (!o) { err.textContent = t("notFound"); err.classList.remove("hidden"); return; }
     rememberOrder(o.order_no, c);
-    showOrderDetail(o);
+    showOrderDetail(o, c);
   };
 }
 
-function showOrderDetail(o) {
+function showOrderDetail(o, contact) {
   const payInfo = pick(settings, "payment_info");
   const created = new Date(o.created_at);
   const createdText = created.toLocaleString(getLang() === "en" ? "en-US" : "zh-CN", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  const active = o.status === "pending" || o.status === "paid";
+  const open = active && isOpenDate(o.pickup_date);
+  const deadline = o.pickup_date ? formatDeadline(o.pickup_date) : "";
+  let manage = "";
+  if (active) {
+    if (open) {
+      manage = `<div class="manage">
+        <p class="hint">${h(t(o.status === "paid" ? "changeByPaid" : "changeBy", { deadline }))}</p>
+        <div class="manage-btns">
+          <button class="btn small secondary" id="chgBtn">${h(t("changeDate"))}</button>
+          ${o.status === "pending" ? `<button class="btn small ghost" id="cxlBtn">${h(t("cancelOrder"))}</button>` : ""}
+        </div>
+        ${o.status === "paid" ? `<p class="hint">${h(t("paidNoCancel"))}</p>` : ""}
+        <div id="chgBox"></div>
+        <div id="mErr" class="err hidden"></div>
+      </div>`;
+    } else {
+      manage = `<div class="manage"><p class="hint">${h(t("pastDeadline", { deadline }))}</p></div>`;
+    }
+  }
   const sheet = openSheet(`
     <div class="sheet-head"><button class="back-btn" id="backBtn">‹ ${h(t("back"))}</button><button class="close-x" aria-label="${h(t("close"))}">×</button></div>
     <div class="od-head"><h2 class="serif">#${h(o.order_no)}</h2>${statusTag(o.status)}</div>
@@ -594,9 +654,74 @@ function showOrderDetail(o) {
       ${(o.items || []).map((it) => `<div class="r"><span>${h(itemName(it))} ×${it.qty}</span><span>${money(it.unit_price * it.qty)}</span></div>`).join("")}
       <div class="r" style="border-top:1px solid var(--line);margin-top:6px;padding-top:8px"><span>${h(t("total"))}</span><b class="price">${money(o.total)}</b></div>
     </div>
-    ${o.status === "pending" && payInfo ? `<div class="pay"><b>${h(t("payment"))}</b>${h(payInfo)}</div>` : ""}`);
+    ${manage}
+    ${o.status === "pending" && payInfo ? `<div class="pay"><b>${h(t("payment"))}</b>${h(payInfo)}</div>` : ""}
+    ${active ? locationHtml(o) : ""}`);
+  bindLocation(sheet);
   sheet.querySelector(".close-x").onclick = closeSheet;
   sheet.querySelector("#backBtn").onclick = openMyOrders;
+  if (!open) return;
+
+  const errBox = sheet.querySelector("#mErr");
+  const showErr = (e) => { errBox.textContent = errorText(e && e.message); errBox.classList.remove("hidden"); };
+  const refresh = async (msg) => {
+    let fresh = null;
+    try { fresh = await api.lookupOrder(o.order_no, contact); } catch {}
+    load(true); // 名额和库存变了，刷新菜单
+    if (fresh) showOrderDetail(fresh, contact);
+    if (msg) toast(msg);
+  };
+
+  // 改期：列出其他还没截单、名额够的日期
+  sheet.querySelector("#chgBtn").onclick = () => {
+    const box = sheet.querySelector("#chgBox");
+    const need = o.item_count || (o.items || []).reduce((n, it) => n + it.qty, 0);
+    const options = pickupDates.filter((d) => d.id !== o.pickup_date_id && remainingFor(d) >= need);
+    if (!options.length) { box.innerHTML = `<p class="hint">${h(t("noOtherDates"))}</p>`; return; }
+    let chosen = null;
+    const render = () => {
+      const cur = options.find((d) => d.id === chosen);
+      box.innerHTML = `<div class="section-title">${h(t("chooseNewDate"))}</div>
+        <div class="day-scroll">${options.map((d) => {
+          const dp = dateParts(d.date);
+          return `<button class="day ${chosen === d.id ? "on" : ""}" data-nd="${h(d.id)}"><span class="wd">${h(dp.wd)}</span><span class="dn">${h(dp.day)}</span><span class="mon">${h(dp.mon)}</span></button>`;
+        }).join("")}</div>
+        ${cur ? `<p class="hint" style="margin:8px 0">${h(formatDateL(cur.date))}${pick(cur, "label") ? " · " + h(pick(cur, "label")) : ""}</p>
+        <button class="btn block" id="moveBtn">${h(t("moveTo", { date: formatDateL(cur.date) }))}</button>` : ""}`;
+      box.querySelectorAll("[data-nd]").forEach((b) => b.onclick = () => { chosen = b.dataset.nd; render(); });
+      const mv = box.querySelector("#moveBtn");
+      if (mv) mv.onclick = async () => {
+        mv.disabled = true;
+        errBox.classList.add("hidden");
+        try {
+          await api.changePickup(o.order_no, contact, chosen);
+          await refresh(t("dateChanged"));
+        } catch (e) { mv.disabled = false; showErr(e); }
+      };
+    };
+    render();
+  };
+
+  // 取消：点两次确认（避免误触）
+  const cx = sheet.querySelector("#cxlBtn");
+  if (cx) {
+    let armed = false;
+    cx.onclick = async () => {
+      if (!armed) {
+        armed = true;
+        cx.textContent = t("confirmCancel");
+        cx.classList.add("danger");
+        setTimeout(() => { if (armed && cx.isConnected) { armed = false; cx.textContent = t("cancelOrder"); cx.classList.remove("danger"); } }, 4000);
+        return;
+      }
+      cx.disabled = true;
+      errBox.classList.add("hidden");
+      try {
+        await api.cancelOrder(o.order_no, contact);
+        await refresh(t("orderCancelled"));
+      } catch (e) { cx.disabled = false; showErr(e); }
+    };
+  }
 }
 
 // ---------- 启动 ----------
@@ -614,7 +739,8 @@ async function load(quiet) {
     const [s, shop] = await Promise.all([api.getSettings(), api.getShop()]);
     settings = s || {};
     products = shop.products || [];
-    pickupDates = shop.pickupDates || [];
+    // 过了截单时间（取货日前的周五下午 2 点）的日期不给顾客选
+    pickupDates = (shop.pickupDates || []).filter((d) => isOpenDate(d.date));
     loaded = true;
     const changed = reconcileCart();
     renderAll();

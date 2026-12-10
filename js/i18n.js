@@ -1,3 +1,4 @@
+import { deadlineDate } from "./api.js";
 // 顾客页面的中英文文案。新增文案时，中英文两边都要加。
 const LANG_KEY = "bakery-lang";
 
@@ -80,7 +81,33 @@ const DICT = {
     hint_paid: "已收到付款，取货日见！",
     hint_done: "已经取货啦，谢谢光临。",
     hint_cancelled: "这个订单已取消，有问题请联系店主。",
-    seeMyOrders: "之后可以在右上角「我的订单」里查看付款状态。",
+    seeMyOrders: "之后可以在右上角「我的订单」里查看付款状态、改期或取消。",
+    changeBy: "{deadline} 前可以改期或取消",
+    pickupSpot: "取货地点",
+    pickupAreaChip: "取货：{area}",
+    addrAfterOrder: "下单后显示详细地址和地图",
+    openGoogle: "Google 地图",
+    openApple: "Apple 地图",
+    copyAddr: "复制地址",
+    copied: "已复制",
+    changeByPaid: "{deadline} 前可以改取货日期",
+    pastDeadline: "已过修改截止时间（{deadline}），如需修改请联系店主。",
+    paidNoCancel: "已付款的订单不能自己取消，需要取消请联系店主。",
+    changeDate: "改取货日期",
+    cancelOrder: "取消订单",
+    confirmCancel: "确定取消？再点一次",
+    chooseNewDate: "选一个新的取货日期",
+    noOtherDates: "目前没有其他可选的取货日期。",
+    moveTo: "改到 {date}",
+    dateChanged: "取货日期已更改",
+    orderCancelled: "订单已取消",
+    cancelHint: "截单时间是每个取货日之前的周五下午 2 点。",
+    E_CUTOFF: "这个取货日期已经截单了，请选别的日期",
+    E_PAST_DEADLINE: "已过修改截止时间，如需修改请联系店主",
+    E_PAID_NO_CANCEL: "已付款的订单不能自己取消，请联系店主",
+    E_NOT_FOUND: "找不到这个订单",
+    E_STATUS: "这个订单现在不能修改",
+    E_SAME_DATE: "已经是这个取货日期了",
     inCartN: "购物车里有 {n} 份，点按修改数量",
     // 下单失败的提示
     E_CONTACT: "请填写称呼和联系方式",
@@ -173,7 +200,33 @@ const DICT = {
     hint_paid: "Payment received. See you at pickup!",
     hint_done: "Picked up. Thanks for ordering!",
     hint_cancelled: "This order was cancelled. Contact the baker with any questions.",
-    seeMyOrders: "You can check the payment status anytime under “My orders” at the top right.",
+    seeMyOrders: "You can check payment status, change the date or cancel anytime under “My orders” at the top right.",
+    changeBy: "You can change or cancel until {deadline}",
+    pickupSpot: "Pickup location",
+    pickupAreaChip: "Pickup: {area}",
+    addrAfterOrder: "Full address and map shown after you order",
+    openGoogle: "Google Maps",
+    openApple: "Apple Maps",
+    copyAddr: "Copy address",
+    copied: "Copied",
+    changeByPaid: "You can change the pickup date until {deadline}",
+    pastDeadline: "The change deadline ({deadline}) has passed. Please contact the baker for changes.",
+    paidNoCancel: "Paid orders can't be cancelled here. Please contact the baker.",
+    changeDate: "Change pickup date",
+    cancelOrder: "Cancel order",
+    confirmCancel: "Tap again to confirm",
+    chooseNewDate: "Choose a new pickup date",
+    noOtherDates: "No other pickup dates are open right now.",
+    moveTo: "Move to {date}",
+    dateChanged: "Pickup date changed",
+    orderCancelled: "Order cancelled",
+    cancelHint: "Orders close at 2 PM on the Friday before each pickup date.",
+    E_CUTOFF: "Orders for this pickup date are closed. Please choose another date.",
+    E_PAST_DEADLINE: "The change deadline has passed. Please contact the baker.",
+    E_PAID_NO_CANCEL: "Paid orders can't be cancelled here. Please contact the baker.",
+    E_NOT_FOUND: "Order not found",
+    E_STATUS: "This order can't be changed now",
+    E_SAME_DATE: "That's already your pickup date",
     inCartN: "{n} in cart, tap to change",
     E_CONTACT: "Please enter your name and contact info",
     E_EMPTY: "Your cart is empty",
@@ -233,6 +286,12 @@ export function formatDateL(iso) {
   }
   const wd = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"][dt.getDay()];
   return `${m}月${d}日 ${wd}`;
+}
+
+// 截单时间的文字，例如「12月11日 周五 下午2:00」/「Fri, Dec 11, 2:00 PM」
+export function formatDeadline(pickupIso) {
+  const d = deadlineDate(pickupIso);
+  return lang === "en" ? `${formatDateL(d)}, 2:00 PM` : `${formatDateL(d)} 下午2:00`;
 }
 
 // 日期拆成 周几 / 几号 / 几月，给日期选择卡片用
