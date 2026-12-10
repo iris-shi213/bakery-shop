@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- 分享到微信时显示的标题、描述、封面图：部署前改成你自己的 -->
+  <title>Iris 的烘焙小屋 · 本周菜单</title>
+  <meta name="description" content="每周现烤，少糖少油。点开选好口味和取货日期就能下单。">
+  <meta property="og:title" content="Iris 的烘焙小屋 · 本周菜单">
+  <meta property="og:description" content="每周现烤，少糖少油。点开选好口味和取货日期就能下单。">
+  <meta property="og:image" content="https://你的网址/share.jpg">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="share.jpg">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/shop.css">
+</head>
+<body>
+  <!-- 微信抓取分享缩略图时常常用页面里第一张足够大的图，所以放一张隐藏的封面图 -->
+  <div style="display:none"><img src="share.jpg" alt=""></div>
+
+  <header class="shop-head">
+    <h1 id="shopName">　</h1>
+    <p id="shopIntro" class="intro"></p>
+    <div id="notice" class="notice hidden"></div>
+  </header>
+
+  <main>
+    <div id="demoBar" class="demo-bar hidden">演示模式：数据只保存在这台设备上。<a href="admin.html">去后台看看 →</a></div>
+    <div id="grid" class="grid"><div class="loading">正在加载菜单…</div></div>
+    <p id="empty" class="empty hidden">这周的产品都卖完啦，下次早点来 🥐</p>
+  </main>
+
+  <div id="cartBar" class="cart-bar hidden">
+    <div class="cart-sum"><b id="cartCount">0</b> 件 · <span class="price" id="cartTotal"></span></div>
+    <button class="btn" id="checkoutBtn">去下单</button>
+  </div>
+
+  <script src="config.js"></script>
+  <script type="module" src="js/shop.js"></script>
+</body>
+</html>
