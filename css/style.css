@@ -4,8 +4,8 @@
   --ink: #2a140c;
   --muted: #7d6558;
   --line: #eadfd3;
-  --blue: #1f4fe6;
-  --blue-deep: #1a3fbf;
+  --blue: #8c3323;
+  --blue-deep: #6f2819;
   --accent: #200b00;
   --accent-ink: #ffffff;
   --accent-soft: #fcebd9;
@@ -67,7 +67,7 @@ img { display: block; max-width: 100%; }
 .tag.ok { background: var(--ok-soft); color: var(--ok); }
 .tag.grey { background: #f0ebe5; color: var(--muted); }
 .tag.red { background: #f6d9d3; color: #a1402f; }
-.tag.blue { background: #e4eafc; color: #1a3fbf; }
+.tag.blue { background: #f6e1dc; color: #8c3323; }
 .tag.dark { background: var(--ink); color: var(--accent-ink); }
 
 .toast {
