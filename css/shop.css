@@ -17,7 +17,7 @@ body { padding-bottom: 104px; }
   width: 38px; height: 38px; border-radius: 50%; background: var(--blue); color: #fff;
   display: grid; place-items: center; font-family: var(--serif); font-size: 22px; flex: none;
 }
-.brand { font-family: var(--serif); font-size: 24px; font-weight: 400; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.brand { font-family: var(--serif); font-size: 20px; font-weight: 400; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .icon-btn {
   position: relative; border: 0; background: var(--card); width: 40px; height: 40px; border-radius: 50%;
   display: grid; place-items: center; color: var(--ink); box-shadow: var(--shadow); flex: none;
@@ -33,8 +33,9 @@ body { padding-bottom: 104px; }
 }
 
 .hero { max-width: 760px; margin: 0 auto; padding: 10px 18px 6px; }
-.intro { margin: 0 0 4px; color: var(--muted); font-size: 14px; white-space: pre-line; }
-.hero h1 { font-family: var(--serif); font-weight: 400; font-size: 44px; line-height: 1.05; margin: 0; }
+.intro { margin: 12px 0 0; color: var(--muted); font-size: 14px; white-space: pre-line; }
+.intro:empty { display: none; }
+.hero h1 { font-family: var(--serif); font-weight: 400; font-size: 36px; line-height: 1.05; margin: 0; }
 .hero h1 sup { font-family: var(--font); font-size: 12px; color: var(--muted); font-weight: 500; margin-left: 4px; vertical-align: 14px; }
 .chip-row { margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap; }
 .chip-soft {
@@ -47,7 +48,7 @@ main { max-width: 760px; margin: 0 auto; padding: 14px 14px; }
 .demo-bar a { color: var(--ink); font-weight: 600; margin-left: 4px; }
 
 /* 商品卡片：上面名字价格，下面大图 */
-.grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
+.grid { display: grid; grid-template-columns: 1fr; gap: 20px; }
 @media (min-width: 640px) { .grid { grid-template-columns: 1fr 1fr; } }
 .loading, .empty { grid-column: 1 / -1; text-align: center; color: var(--muted); padding: 40px 0; }
 
@@ -236,3 +237,6 @@ main { max-width: 760px; margin: 0 auto; padding: 14px 14px; }
 .receipt .r span:first-child { color: var(--muted); flex: none; }
 .pay { background: var(--caramel-soft); border-radius: 16px; padding: 14px 16px; text-align: left; white-space: pre-line; font-size: 14px; }
 .pay b { display: block; margin-bottom: 4px; color: var(--warn); }
+
+/* Chinese headings: Noto Serif SC 700 (Latin stays Instrument Serif 400 because of font-synthesis: none) */
+.brand, .hero h1, .card h3, .detail-title, .sheet-head h2, .cart-line .info b, .done h2, .od-head h2, .logo { font-weight: 700; }
