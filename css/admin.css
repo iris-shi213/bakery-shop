@@ -132,7 +132,7 @@ main { max-width: 900px; margin: 0 auto; padding: 14px 12px; }
   -webkit-mask-image: linear-gradient(to right, transparent 0, #000 40%);
   mask-image: linear-gradient(to right, transparent 0, #000 40%);
 }
-.pv-banner .t { position: absolute; left: 6%; top: 28%; width: 44%; display: grid; gap: 5px; }
-.pv-banner .t i { display: block; height: 6px; border-radius: 3px; background: rgba(42, 20, 12, .55); }
+.pv-banner .t { position: absolute; left: 6%; top: 28%; width: 48%; display: grid; gap: 5px; justify-items: center; }
+.pv-banner .t i { display: block; width: 100%; height: 6px; border-radius: 3px; background: rgba(42, 20, 12, .55); }
 .pv-banner .t i:nth-child(2) { width: 75%; background: rgba(42, 20, 12, .25); }
 .pv-banner .t .btn-i { width: 45%; height: 9px; margin-top: 3px; background: var(--accent); }
