@@ -22,9 +22,11 @@
   --radius: 18px;
   --shadow: 0 1px 2px rgba(42, 20, 12, .05), 0 6px 20px rgba(42, 20, 12, .07);
   --font: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", sans-serif;
-  --serif: "Instrument Serif", "Songti SC", "STSong", "Noto Serif SC", Georgia, serif;
+  --serif: "Instrument Serif", "Noto Serif SC", "Songti SC", "STSong", Georgia, serif;
 }
 * { box-sizing: border-box; }
+/* Instrument Serif has one weight; never fake-bold it. Chinese headings use Noto Serif SC 700 */
+html { font-synthesis: none; }
 html, body { margin: 0; padding: 0; }
 body {
   font-family: var(--font); background: var(--bg); color: var(--ink);
