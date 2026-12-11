@@ -121,8 +121,8 @@ async function supabaseApi() {
     },
     async saveProduct(p) {
       const row = {
-        name: p.name, description: p.description || "", image_url: p.image_url || null,
-        image_focus_x: clampPct(p.image_focus_x), image_focus_y: clampPct(p.image_focus_y),
+        ...imageFields(p),
+        name: p.name, description: p.description || "",
         name_en: p.name_en || "", description_en: p.description_en || "",
         active: !!p.active, sort: Number(p.sort) || 0,
       };
@@ -398,8 +398,8 @@ function demoApi() {
     async saveProduct(p) {
       const s = load();
       const row = {
-        id: p.id || uid(), name: p.name, description: p.description || "", image_url: p.image_url || null,
-        image_focus_x: clampPct(p.image_focus_x), image_focus_y: clampPct(p.image_focus_y),
+        id: p.id || uid(), name: p.name, description: p.description || "",
+        ...imageFields(p),
         name_en: p.name_en || "", description_en: p.description_en || "",
         active: !!p.active, sort: Number(p.sort) || 0, created_at: new Date().toISOString(),
         variants: p.variants.map((v, i) => ({
@@ -501,9 +501,34 @@ export function clampPct(v) {
   return Number.isFinite(n) ? Math.min(100, Math.max(0, n)) : 50;
 }
 
-// 图片裁切位置，给 <img> 的 style 用
+// A product's photos as [{url, x, y}]; the first one is the cover.
+// Falls back to the single image_url used before multi-photo support.
+export function productImages(p) {
+  if (!p) return [];
+  const list = Array.isArray(p.images) && p.images.length
+    ? p.images
+    : (p.image_url ? [{ url: p.image_url, x: p.image_focus_x, y: p.image_focus_y }] : []);
+  return list
+    .filter((im) => im && safeImg(im.url))
+    .map((im) => ({ url: im.url, x: clampPct(im.x ?? 50), y: clampPct(im.y ?? 50) }));
+}
+
+// Fields to save: the photo list, plus the cover mirrored into the old single-image columns
+function imageFields(p) {
+  const images = productImages(p).slice(0, 8);
+  const cover = images[0];
+  return {
+    images,
+    image_url: cover ? cover.url : null,
+    image_focus_x: cover ? cover.x : 50,
+    image_focus_y: cover ? cover.y : 50,
+  };
+}
+
+// object-position for an <img>; accepts a photo {x, y} or a product (uses its cover)
 export function focusStyle(p) {
-  return `object-position:${clampPct(p?.image_focus_x ?? 50)}% ${clampPct(p?.image_focus_y ?? 50)}%`;
+  const im = p && "url" in p ? p : productImages(p)[0];
+  return `object-position:${clampPct(im?.x ?? 50)}% ${clampPct(im?.y ?? 50)}%`;
 }
 
 export function escapeHtml(s) {

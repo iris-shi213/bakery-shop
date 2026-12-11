@@ -1,4 +1,4 @@
-import { getApi, IS_DEMO, money, formatDate, todayLA, escapeHtml as h, safeImg, focusStyle, clampPct, deadlineDate } from "./api.js";
+import { getApi, IS_DEMO, money, formatDate, todayLA, escapeHtml as h, safeImg, focusStyle, clampPct, deadlineDate, productImages } from "./api.js";
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -214,7 +214,7 @@ async function renderProducts(v) {
       const soldOut = vs.length && vs.every((x) => x.stock === 0);
       return `
         <div class="panel prow">
-          ${safeImg(p.image_url) ? `<img src="${h(safeImg(p.image_url))}" alt="" style="${focusStyle(p)}">` : `<div class="noimg"></div>`}
+          ${productImages(p)[0] ? `<img src="${h(productImages(p)[0].url)}" alt="" style="${focusStyle(p)}">` : `<div class="noimg"></div>`}
           <div class="info">
             <b>${h(p.name)} ${soldOut ? `<span class="tag grey">已售罄</span>` : ""}</b>
             <small>${p.name_en ? h(p.name_en) : `<span style="color:#b23b2c">还没填英文名</span>`}</small>
@@ -262,39 +262,49 @@ function editProduct(p) {
       <button class="btn" id="saveP">保存</button>
     </div>`);
 
-  // ---- 照片：上传 + 点选焦点 + 裁切预览 ----
-  draft.image_focus_x = clampPct(draft.image_focus_x ?? 50);
-  draft.image_focus_y = clampPct(draft.image_focus_y ?? 50);
+  // ---- 照片：多张上传、排序、设封面，每张单独设焦点 ----
+  const MAX_PHOTOS = 8;
+  draft.images = productImages(draft);
+  let selIdx = 0;
+  let uploading = "";
   const imgBox = $("#imgBox", sheet);
-  let uploading = false;
-  const fileInput = `<input type="file" accept="image/*" class="img-input" hidden>`;
+  const fileInput = `<input type="file" accept="image/*" multiple class="img-input" hidden>`;
   const renderImg = () => {
-    const u = safeImg(draft.image_url);
-    if (!u || uploading) {
-      imgBox.innerHTML = `<label class="img-drop"><span>${uploading ? "上传中…" : "点这里上传照片<br><small>手机拍的也可以，会自动压缩。上传后可以点选面包的位置</small>"}</span>${uploading ? "" : fileInput}</label>`;
+    const ims = draft.images;
+    if (selIdx >= ims.length) selIdx = Math.max(ims.length - 1, 0);
+    if (!ims.length) {
+      imgBox.innerHTML = `<label class="img-drop"><span>${uploading ? h(uploading) : `点这里上传照片（可以一次选多张，最多 ${MAX_PHOTOS} 张）<br><small>手机拍的也可以，会自动压缩。第一张是封面</small>`}</span>${uploading ? "" : fileInput}</label>`;
     } else {
-      const src = h(u);
+      const cur = ims[selIdx];
+      const src = h(cur.url);
       imgBox.innerHTML = `
+        <div class="thumbs">
+          ${ims.map((im, i) => `<button type="button" class="th ${i === selIdx ? "on" : ""}" data-i="${i}" aria-label="第 ${i + 1} 张">
+            <img src="${h(im.url)}" alt="" style="${focusStyle(im)}">${i === 0 ? `<span class="cover-tag">封面</span>` : ""}</button>`).join("")}
+          ${ims.length < MAX_PHOTOS ? `<label class="th add" aria-label="添加照片">${uploading ? `<small>${h(uploading)}</small>` : `<span>+</span><small>添加</small>${fileInput}`}</label>` : ""}
+        </div>
         <div class="focus-stage"><div class="focus-inner">
           <img src="${src}" alt="" draggable="false">
           <span class="focus-dot"></span>
         </div></div>
-        <p class="hint" style="text-align:center;margin:6px 0 10px">点照片上面包的位置（可以拖动），下面是顾客看到的裁切效果</p>
+        <p class="hint" style="text-align:center;margin:6px 0 10px">第 ${selIdx + 1} / ${ims.length} 张：点照片上面包的位置（可以拖动），下面是顾客看到的裁切效果</p>
         <div class="focus-previews">
-          <div><span>菜单卡片</span><div class="pv pv-card"><img src="${src}" alt=""></div></div>
+          <div><span>${selIdx === 0 ? "菜单卡片" : "菜单卡片（只用封面）"}</span><div class="pv pv-card"><img src="${src}" alt=""></div></div>
           <div><span>商品详情</span><div class="pv pv-detail"><img src="${src}" alt=""></div></div>
         </div>
         <div class="focus-actions">
-          <label class="btn small secondary">换一张照片${fileInput}</label>
-          <button type="button" class="btn small ghost" id="focusCenter">居中</button>
-          <button type="button" class="btn small ghost" id="imgRemove">删除照片</button>
+          ${selIdx > 0 ? `<button type="button" class="btn small secondary" data-act="cover">设为封面</button>` : ""}
+          <button type="button" class="btn small ghost" data-act="left" ${selIdx === 0 ? "disabled" : ""}>← 前移</button>
+          <button type="button" class="btn small ghost" data-act="right" ${selIdx === ims.length - 1 ? "disabled" : ""}>后移 →</button>
+          <button type="button" class="btn small ghost" data-act="center">居中</button>
+          <button type="button" class="btn small danger" data-act="del">删除这张</button>
         </div>`;
       applyFocus();
       const inner = $(".focus-inner", imgBox);
       const setFrom = (e) => {
         const r = $("img", inner).getBoundingClientRect();
-        draft.image_focus_x = clampPct(((e.clientX - r.left) / r.width) * 100);
-        draft.image_focus_y = clampPct(((e.clientY - r.top) / r.height) * 100);
+        cur.x = clampPct(((e.clientX - r.left) / r.width) * 100);
+        cur.y = clampPct(((e.clientY - r.top) / r.height) * 100);
         applyFocus();
       };
       let dragging = false;
@@ -302,30 +312,48 @@ function editProduct(p) {
       inner.addEventListener("pointermove", (e) => { if (dragging) setFrom(e); });
       inner.addEventListener("pointerup", () => { dragging = false; });
       inner.addEventListener("pointercancel", () => { dragging = false; });
-      $("#focusCenter", imgBox).onclick = () => { draft.image_focus_x = 50; draft.image_focus_y = 50; applyFocus(); };
-      $("#imgRemove", imgBox).onclick = () => { draft.image_url = ""; renderImg(); };
+      $$(".th[data-i]", imgBox).forEach((b) => b.onclick = () => { selIdx = Number(b.dataset.i); renderImg(); });
+      const move = (from, to) => {
+        const [im] = ims.splice(from, 1);
+        ims.splice(to, 0, im);
+        selIdx = to;
+        renderImg();
+      };
+      $$("[data-act]", imgBox).forEach((b) => b.onclick = () => {
+        const act = b.dataset.act;
+        if (act === "cover") move(selIdx, 0);
+        else if (act === "left") move(selIdx, selIdx - 1);
+        else if (act === "right") move(selIdx, selIdx + 1);
+        else if (act === "center") { cur.x = 50; cur.y = 50; applyFocus(); }
+        else if (act === "del") { ims.splice(selIdx, 1); renderImg(); }
+      });
     }
     const input = $(".img-input", imgBox);
-    if (input) input.onchange = onFile;
+    if (input) input.onchange = onFiles;
   };
   const applyFocus = () => {
+    const cur = draft.images[selIdx];
     const dot = $(".focus-dot", imgBox);
-    if (!dot) return;
-    dot.style.left = draft.image_focus_x + "%";
-    dot.style.top = draft.image_focus_y + "%";
-    $$(".pv img", imgBox).forEach((im) => { im.style.objectPosition = `${draft.image_focus_x}% ${draft.image_focus_y}%`; });
+    if (!dot || !cur) return;
+    dot.style.left = cur.x + "%";
+    dot.style.top = cur.y + "%";
+    $$(".pv img", imgBox).forEach((im) => { im.style.objectPosition = `${cur.x}% ${cur.y}%`; });
+    const th = $(`.th[data-i="${selIdx}"] img`, imgBox);
+    if (th) th.style.objectPosition = `${cur.x}% ${cur.y}%`;
   };
-  const onFile = async (e) => {
-    const f = e.target.files[0];
-    if (!f) return;
-    uploading = true;
-    renderImg();
-    try {
-      draft.image_url = await api.uploadImage(f);
-      draft.image_focus_x = 50;
-      draft.image_focus_y = 50;
-    } catch (er) { toast("上传失败：" + errMsg(er)); }
-    uploading = false;
+  const onFiles = async (e) => {
+    const files = [...e.target.files].slice(0, MAX_PHOTOS - draft.images.length);
+    if (!files.length) return;
+    let firstNew = draft.images.length;
+    for (const [i, f] of files.entries()) {
+      uploading = `上传中 ${i + 1}/${files.length}…`;
+      renderImg();
+      try {
+        draft.images.push({ url: await api.uploadImage(f), x: 50, y: 50 });
+      } catch (er) { toast("上传失败：" + errMsg(er)); }
+    }
+    uploading = "";
+    selIdx = Math.min(firstNew, draft.images.length - 1);
     renderImg();
   };
   renderImg();

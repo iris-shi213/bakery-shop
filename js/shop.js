@@ -1,4 +1,4 @@
-import { getApi, IS_DEMO, money, escapeHtml as h, safeImg, focusStyle, isOpenDate } from "./api.js";
+import { getApi, IS_DEMO, money, escapeHtml as h, safeImg, focusStyle, isOpenDate, productImages } from "./api.js";
 import { t, pick, getLang, setLang, formatDateL, dateParts, formatDeadline } from "./i18n.js";
 
 const BREAD_SVG = `<svg class="placeholder-bread" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 30c0-9 10-15 22-15s22 6 22 15c0 3-2 5-4 5v13a3 3 0 0 1-3 3H17a3 3 0 0 1-3-3V35c-2 0-4-2-4-5z"/><path d="M24 26l4 6M32 24l3 7M40 26l3 6"/></svg>`;
@@ -30,9 +30,37 @@ function bindLocation(root) {
   };
 }
 
-const picHtml = (p) => safeImg(p.image_url)
-  ? `<img src="${h(safeImg(p.image_url))}" alt="" loading="lazy" style="${focusStyle(p)}">`
-  : BREAD_SVG;
+// Cover photo (first image) for cards and thumbnails
+const picHtml = (p) => {
+  const im = productImages(p)[0];
+  return im ? `<img src="${h(im.url)}" alt="" loading="lazy" style="${focusStyle(im)}">` : BREAD_SVG;
+};
+
+// Swipeable gallery for the product detail; one photo shows like before
+function galleryHtml(p) {
+  const ims = productImages(p);
+  if (ims.length <= 1) return picHtml(p);
+  return `<div class="gallery" tabindex="0" aria-label="${h(pick(p, "name"))}">
+      ${ims.map((im) => `<div class="slide"><img src="${h(im.url)}" alt="" loading="lazy" style="${focusStyle(im)}"></div>`).join("")}
+    </div>
+    <button class="gal-nav prev" type="button" aria-label="‹">‹</button>
+    <button class="gal-nav next" type="button" aria-label="›">›</button>
+    <span class="gal-count"><b class="gal-i">1</b> / ${ims.length}</span>`;
+}
+function bindGallery(root) {
+  const g = root.querySelector(".gallery");
+  if (!g) return;
+  const n = g.children.length;
+  const cur = () => Math.round(g.scrollLeft / Math.max(g.clientWidth, 1));
+  const go = (i) => g.scrollTo({ left: Math.max(0, Math.min(n - 1, i)) * g.clientWidth, behavior: "smooth" });
+  g.addEventListener("scroll", () => { root.querySelector(".gal-i").textContent = cur() + 1; }, { passive: true });
+  root.querySelector(".gal-nav.prev").onclick = () => go(cur() - 1);
+  root.querySelector(".gal-nav.next").onclick = () => go(cur() + 1);
+  g.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowLeft") { e.preventDefault(); go(cur() - 1); }
+    if (e.key === "ArrowRight") { e.preventDefault(); go(cur() + 1); }
+  });
+}
 
 const CART_KEY = "bakery-cart-v1";
 const CONTACT_KEY = "bakery-contact-v1";
@@ -270,7 +298,7 @@ function openProduct(id) {
   const anySale = vs.some((v) => v.sale_price != null && Number(v.sale_price) < Number(v.price));
   const next = pickupDates.find((d) => remainingFor(d) > 0);
   const sheet = openSheet(`
-    <div class="detail-pic" style="background:${tint}">${picHtml(p)}</div>
+    <div class="detail-pic" style="background:${tint}">${galleryHtml(p)}</div>
     <div class="sheet-head" style="align-items:flex-start"><h2 class="detail-title">${h(pick(p, "name"))}</h2><button class="close-x" aria-label="${h(t("close"))}">×</button></div>
     ${anySale || vs.length > 1 ? `<div class="detail-tags">
       ${anySale ? `<span class="tag red">${h(t("sale"))}</span>` : ""}
@@ -294,6 +322,7 @@ function openProduct(id) {
       <button class="btn" id="addBtn"></button>
     </div>`);
   sheet.querySelector(".close-x").onclick = closeSheet;
+  bindGallery(sheet);
 
   const maxQty = () => {
     const cap = sel.stock == null ? 99 : sel.stock;
