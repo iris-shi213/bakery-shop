@@ -54,6 +54,7 @@ All colors and fonts are CSS variables in `css/style.css` → `:root { ... }`. C
 | Piece | HTML / JS | CSS |
 |---|---|---|
 | Top bar (logo, name, EN, My orders, cart) | `index.html` `.topbar` | `css/shop.css` top |
+| Top banner (featured products, rotates every 3s; own photo uploaded in Admin → product → 主推) | `index.html` `#banner`, `js/shop.js` → `renderBanner()` (`BANNER_MS`); editor in `js/admin.js` → `renderBannerEdit()` | `.banner`, `.banner-slide`, `.banner-text`, `.banner-dots` |
 | Menu cards | `js/shop.js` → `renderGrid()` | `.card`, `.card-body`, `.buy-line` |
 | Quantity button (+ / 1× / − n +) | `js/shop.js` → `controlHtml()` | `.plus`, `.qty-pill`, `.stepper-pill` |
 | Product detail sheet + photo gallery | `js/shop.js` → `openProduct()`, `galleryHtml()` | `.detail-pic`, `.gallery`, `.gal-*` |

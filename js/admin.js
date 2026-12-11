@@ -1,4 +1,4 @@
-import { getApi, IS_DEMO, money, formatDate, todayLA, escapeHtml as h, safeImg, focusStyle, clampPct, deadlineDate, productImages } from "./api.js";
+import { getApi, IS_DEMO, money, formatDate, todayLA, escapeHtml as h, safeImg, focusStyle, clampPct, deadlineDate, productImages, bannerImage } from "./api.js";
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -219,7 +219,7 @@ async function renderProducts(v) {
         ${sortMode ? `<span class="handle" aria-label="拖动排序">⠿</span>` : ""}
         ${cover ? `<img src="${h(cover.url)}" alt="" style="${focusStyle(p)}">` : `<div class="noimg"></div>`}
         <div class="info">
-          <b>${h(p.name)} ${soldOut ? `<span class="tag grey">已售罄</span>` : ""}</b>
+          <b>${h(p.name)} ${p.featured ? `<span class="tag blue">主推</span>` : ""} ${soldOut ? `<span class="tag grey">已售罄</span>` : ""}</b>
           <small>${p.name_en ? h(p.name_en) : `<span style="color:#b23b2c">还没填英文名</span>`}</small>
           ${vs.map((x) => `<small>${h(x.name || "标准")}：${x.sale_price != null ? `${money(x.sale_price)}（原价 ${money(x.price)}）` : money(x.price)} · ${x.stock == null ? "不限量" : `库存 ${x.stock}`}</small>`).join("")}
         </div>
@@ -335,6 +335,8 @@ function editProduct(p, nextSort = 0) {
     <button class="btn small secondary" id="addV">+ 加一个规格</button>
     <p class="hint">只有一种规格时，规格名可以留空。活动价留空 = 不打折。库存留空 = 不限量，填 0 = 售罄。英文规格名留空则显示中文。</p>
     <label class="check"><input type="checkbox" id="pActive" ${draft.active ? "checked" : ""}> 上架（顾客能看到）</label>
+    <label class="check"><input type="checkbox" id="pFeatured" ${draft.featured ? "checked" : ""}> 主推：放进店铺首页顶部的轮播大图</label>
+    <div id="bannerBox" class="banner-edit ${draft.featured ? "" : "hidden"}"></div>
     <div id="pErr" class="err hidden"></div>
     <div class="row-btns">
       ${p ? `<button class="btn danger" id="delP">删除</button>` : ""}
@@ -437,6 +439,69 @@ function editProduct(p, nextSort = 0) {
   };
   renderImg();
 
+  // ---- 主推轮播图：单独上传一张，文字用产品名和介绍 ----
+  draft.banner_image = bannerImage(draft);
+  let bannerUploading = false;
+  const bBox = $("#bannerBox", sheet);
+  $("#pFeatured", sheet).onchange = (e) => bBox.classList.toggle("hidden", !e.target.checked);
+  const renderBannerEdit = () => {
+    const b = draft.banner_image;
+    const picker = `<input type="file" accept="image/*" class="banner-input" hidden>`;
+    const head = `<b>轮播大图</b><p class="hint" style="margin:2px 0 10px">文字会用上面的产品名和介绍，照片显示在右半边。建议用方形或竖一点的照片，面包放在中间。建议同时主推 2 个，有货才会显示。</p>`;
+    if (!b) {
+      bBox.innerHTML = `${head}<label class="img-drop"><span>${bannerUploading ? "上传中…" : `点这里上传轮播图<br><small>不传的话先用产品封面</small>`}</span>${bannerUploading ? "" : picker}</label>`;
+    } else {
+      const src = h(b.url);
+      const mini = (cls) => `<div class="pv-banner ${cls}"><img src="${src}" alt=""><div class="t"><i></i><i></i><i class="btn-i"></i></div></div>`;
+      bBox.innerHTML = `${head}
+        <div class="focus-stage"><div class="focus-inner"><img src="${src}" alt="" draggable="false"><span class="focus-dot"></span></div></div>
+        <p class="hint" style="text-align:center;margin:6px 0 10px">点照片上面包的位置（可以拖动），下面是顾客看到的效果</p>
+        <div class="banner-previews">
+          <div><span>手机</span>${mini("phone")}</div>
+          <div><span>电脑</span>${mini("wide")}</div>
+        </div>
+        <div class="focus-actions">
+          <label class="btn small secondary">${bannerUploading ? "上传中…" : "换一张"}${bannerUploading ? "" : picker}</label>
+          <button type="button" class="btn small ghost" data-b="center">居中</button>
+          <button type="button" class="btn small danger" data-b="del">删除轮播图</button>
+        </div>`;
+      const inner = $(".focus-inner", bBox);
+      const apply = () => {
+        const dot = $(".focus-dot", bBox);
+        dot.style.left = b.x + "%";
+        dot.style.top = b.y + "%";
+        $$(".pv-banner img", bBox).forEach((im) => { im.style.objectPosition = `${b.x}% ${b.y}%`; });
+      };
+      const setFrom = (e) => {
+        const r = $("img", inner).getBoundingClientRect();
+        b.x = clampPct(((e.clientX - r.left) / r.width) * 100);
+        b.y = clampPct(((e.clientY - r.top) / r.height) * 100);
+        apply();
+      };
+      let dragging = false;
+      inner.addEventListener("pointerdown", (e) => { dragging = true; inner.setPointerCapture(e.pointerId); setFrom(e); });
+      inner.addEventListener("pointermove", (e) => { if (dragging) setFrom(e); });
+      inner.addEventListener("pointerup", () => { dragging = false; });
+      inner.addEventListener("pointercancel", () => { dragging = false; });
+      $("[data-b=center]", bBox).onclick = () => { b.x = 50; b.y = 50; apply(); };
+      $("[data-b=del]", bBox).onclick = () => { draft.banner_image = null; renderBannerEdit(); };
+      apply();
+    }
+    const input = $(".banner-input", bBox);
+    if (input) input.onchange = async (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      bannerUploading = true;
+      renderBannerEdit();
+      try {
+        draft.banner_image = { url: await api.uploadImage(f), x: 50, y: 50 };
+      } catch (er) { toast("上传失败：" + errMsg(er)); }
+      bannerUploading = false;
+      renderBannerEdit();
+    };
+  };
+  renderBannerEdit();
+
   const vrows = $("#vrows", sheet);
   const syncFromInputs = () => {
     $$(".vcard", vrows).forEach((row, i) => {
@@ -483,6 +548,7 @@ function editProduct(p, nextSort = 0) {
     draft.care = $("#pCare", sheet).value.trim();
     draft.care_en = $("#pCareEn", sheet).value.trim();
     draft.active = $("#pActive", sheet).checked;
+    draft.featured = $("#pFeatured", sheet).checked;
     if (!draft.name) return fail("请填写产品名称");
     for (const x of draft.variants) {
       if (x.price === "" || isNaN(Number(x.price)) || Number(x.price) < 0) return fail("每个规格都要填价格");
