@@ -266,12 +266,12 @@ main { max-width: 760px; margin: 0 auto; padding: 14px 14px; }
 .banner { position: relative; max-width: 760px; margin: 2px auto 10px; padding: 0 14px; }
 .banner-track {
   display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
-  -webkit-overflow-scrolling: touch; border-radius: 24px; background: var(--tint-1);
+  -webkit-overflow-scrolling: touch; border-radius: 24px; background: var(--card); box-shadow: var(--shadow);
 }
 .banner-track::-webkit-scrollbar { display: none; }
 .banner-slide {
   position: relative; flex: 0 0 100%; min-width: 0; scroll-snap-align: start; cursor: pointer;
-  aspect-ratio: 7 / 5; overflow: hidden; background: var(--tint-1);
+  aspect-ratio: 7 / 5; overflow: hidden; background: var(--card);
 }
 /* Photo fills the right side and fades into the background on the left, like a cut-out */
 .banner-slide img {
