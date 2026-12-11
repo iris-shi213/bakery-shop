@@ -46,6 +46,7 @@ async function boot() {
   $("#logoutBtn").onclick = async () => { await api.signOut(); showLogin(); };
   $$(".tabs button").forEach((b) => b.addEventListener("click", () => {
     tab = b.dataset.tab;
+    sortMode = false;
     $$(".tabs button").forEach((x) => x.classList.toggle("on", x === b));
     render();
   }));
@@ -205,27 +206,103 @@ function orderCard(o) {
 }
 
 // ---------- 产品 ----------
+let sortMode = false;
+
 async function renderProducts(v) {
   const products = await api.listProducts();
-  v.innerHTML = `
-    <div class="toolbar"><span class="hint">关掉开关 = 下架；库存全部为 0 时顾客端会自动隐藏。</span><span class="spacer"></span><button class="btn small" id="newP">+ 新增产品</button></div>
-    ${products.map((p) => {
-      const vs = (p.variants || []).sort((a, b) => a.sort - b.sort);
-      const soldOut = vs.length && vs.every((x) => x.stock === 0);
-      return `
-        <div class="panel prow">
-          ${productImages(p)[0] ? `<img src="${h(productImages(p)[0].url)}" alt="" style="${focusStyle(p)}">` : `<div class="noimg"></div>`}
-          <div class="info">
-            <b>${h(p.name)} ${soldOut ? `<span class="tag grey">已售罄</span>` : ""}</b>
-            <small>${p.name_en ? h(p.name_en) : `<span style="color:#b23b2c">还没填英文名</span>`}</small>
-            ${vs.map((x) => `<small>${h(x.name || "标准")}：${x.sale_price != null ? `${money(x.sale_price)}（原价 ${money(x.price)}）` : money(x.price)} · ${x.stock == null ? "不限量" : `库存 ${x.stock}`}</small>`).join("")}
-          </div>
+  const rowHtml = (p) => {
+    const vs = (p.variants || []).sort((a, b) => a.sort - b.sort);
+    const soldOut = vs.length && vs.every((x) => x.stock === 0);
+    const cover = productImages(p)[0];
+    return `
+      <div class="panel prow ${sortMode ? "sorting" : ""}" data-id="${h(p.id)}">
+        ${sortMode ? `<span class="handle" aria-label="拖动排序">⠿</span>` : ""}
+        ${cover ? `<img src="${h(cover.url)}" alt="" style="${focusStyle(p)}">` : `<div class="noimg"></div>`}
+        <div class="info">
+          <b>${h(p.name)} ${soldOut ? `<span class="tag grey">已售罄</span>` : ""}</b>
+          <small>${p.name_en ? h(p.name_en) : `<span style="color:#b23b2c">还没填英文名</span>`}</small>
+          ${vs.map((x) => `<small>${h(x.name || "标准")}：${x.sale_price != null ? `${money(x.sale_price)}（原价 ${money(x.price)}）` : money(x.price)} · ${x.stock == null ? "不限量" : `库存 ${x.stock}`}</small>`).join("")}
+        </div>
+        ${sortMode ? `
+          <div class="move-btns">
+            <button class="btn small ghost" data-up aria-label="上移">↑</button>
+            <button class="btn small ghost" data-down aria-label="下移">↓</button>
+          </div>` : `
           <label class="switch" title="上架/下架"><input type="checkbox" data-toggle="${h(p.id)}" ${p.active ? "checked" : ""}><span></span></label>
-          <button class="btn small ghost" data-edit="${h(p.id)}">编辑</button>
-        </div>`;
-    }).join("") || `<div class="empty-state">还没有产品，点右上角新增一个。</div>`}`;
+          <button class="btn small ghost" data-edit="${h(p.id)}">编辑</button>`}
+      </div>`;
+  };
+  v.innerHTML = `
+    <div class="toolbar">
+      ${sortMode
+        ? `<span class="hint">按住左边 ⠿ 拖动，或用 ↑ ↓ 调整顺序。顾客看到的菜单就是这个顺序。</span><span class="spacer"></span>
+           <button class="btn small ghost" id="sortCancel">取消</button><button class="btn small" id="sortDone">完成</button>`
+        : `<span class="hint">关掉开关 = 下架；库存全部为 0 时顾客端会自动隐藏。</span><span class="spacer"></span>
+           ${products.length > 1 ? `<button class="btn small ghost" id="sortStart">调整顺序</button>` : ""}
+           <button class="btn small" id="newP">+ 新增产品</button>`}
+    </div>
+    <div id="plist">${products.map(rowHtml).join("") || `<div class="empty-state">还没有产品，点右上角新增一个。</div>`}</div>`;
 
-  $("#newP", v).onclick = () => editProduct(null);
+  if (sortMode) {
+    const list = $("#plist", v);
+    const refreshBtns = () => {
+      const rows = $$(".prow", list);
+      rows.forEach((r, i) => {
+        $("[data-up]", r).disabled = i === 0;
+        $("[data-down]", r).disabled = i === rows.length - 1;
+      });
+    };
+    refreshBtns();
+    list.addEventListener("click", (e) => {
+      const row = e.target.closest(".prow");
+      if (!row) return;
+      if (e.target.closest("[data-up]") && row.previousElementSibling) list.insertBefore(row, row.previousElementSibling);
+      if (e.target.closest("[data-down]") && row.nextElementSibling) list.insertBefore(row.nextElementSibling, row);
+      refreshBtns();
+    });
+    // 拖动：按住把手上下移动，经过其他行的中线就交换位置
+    $$(".handle", list).forEach((hd) => {
+      hd.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        const row = hd.closest(".prow");
+        row.classList.add("dragging");
+        // 监听 window：拖动时这一行会在 DOM 里移动，挂在把手上的监听会丢
+        const onMove = (ev) => {
+          const rows = $$(".prow", list).filter((r) => r !== row);
+          const after = rows.find((r) => { const b = r.getBoundingClientRect(); return ev.clientY < b.top + b.height / 2; });
+          if (after) { if (row.nextElementSibling !== after) list.insertBefore(row, after); }
+          else if (list.lastElementChild !== row) list.appendChild(row);
+        };
+        const onUp = () => {
+          row.classList.remove("dragging");
+          window.removeEventListener("pointermove", onMove);
+          window.removeEventListener("pointerup", onUp);
+          window.removeEventListener("pointercancel", onUp);
+          refreshBtns();
+        };
+        window.addEventListener("pointermove", onMove);
+        window.addEventListener("pointerup", onUp);
+        window.addEventListener("pointercancel", onUp);
+      });
+    });
+    $("#sortCancel", v).onclick = () => { sortMode = false; render(); };
+    $("#sortDone", v).onclick = async (e) => {
+      e.target.disabled = true;
+      try {
+        await api.reorderProducts($$(".prow", list).map((r) => r.dataset.id));
+        sortMode = false;
+        toast("顺序已保存");
+        render();
+      } catch (er) { e.target.disabled = false; toast(errMsg(er)); }
+    };
+    return;
+  }
+
+  const ss = $("#sortStart", v);
+  if (ss) ss.onclick = () => { sortMode = true; render(); };
+  // 新产品排在最后
+  const nextSort = products.reduce((m, p) => Math.max(m, Number(p.sort) || 0), -1) + 1;
+  $("#newP", v).onclick = () => editProduct(null, nextSort);
   $$("[data-edit]", v).forEach((b) => b.onclick = () => editProduct(products.find((p) => p.id === b.dataset.edit)));
   $$("[data-toggle]", v).forEach((c) => c.onchange = async () => {
     try {
@@ -235,9 +312,9 @@ async function renderProducts(v) {
   });
 }
 
-function editProduct(p) {
+function editProduct(p, nextSort = 0) {
   const draft = p ? JSON.parse(JSON.stringify(p)) : {
-    name: "", name_en: "", description: "", description_en: "", image_url: "", image_focus_x: 50, image_focus_y: 50, active: true, sort: 0,
+    name: "", name_en: "", description: "", description_en: "", image_url: "", image_focus_x: 50, image_focus_y: 50, active: true, sort: nextSort,
     variants: [{ name: "", name_en: "", price: "", sale_price: "", stock: "" }],
   };
   draft.variants = (draft.variants || []).sort((a, b) => a.sort - b.sort);
@@ -254,7 +331,6 @@ function editProduct(p) {
     <div id="vrows"></div>
     <button class="btn small secondary" id="addV">+ 加一个规格</button>
     <p class="hint">只有一种规格时，规格名可以留空。活动价留空 = 不打折。库存留空 = 不限量，填 0 = 售罄。英文规格名留空则显示中文。</p>
-    <label class="field" style="margin-top:14px"><span>排序（数字小的排前面）</span><input id="pSort" type="number" inputmode="numeric" value="${h(draft.sort)}"></label>
     <label class="check"><input type="checkbox" id="pActive" ${draft.active ? "checked" : ""}> 上架（顾客能看到）</label>
     <div id="pErr" class="err hidden"></div>
     <div class="row-btns">
@@ -401,7 +477,6 @@ function editProduct(p) {
     draft.description = $("#pDesc", sheet).value.trim();
     draft.name_en = $("#pNameEn", sheet).value.trim();
     draft.description_en = $("#pDescEn", sheet).value.trim();
-    draft.sort = $("#pSort", sheet).value || 0;
     draft.active = $("#pActive", sheet).checked;
     if (!draft.name) return fail("请填写产品名称");
     for (const x of draft.variants) {

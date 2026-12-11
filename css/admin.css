@@ -110,3 +110,13 @@ main { max-width: 900px; margin: 0 auto; padding: 14px 12px; }
 .th.add { border: 1.5px dashed #d8c8b6; background: #fff; display: grid; place-items: center; align-content: center; gap: 0; color: var(--muted); }
 .th.add span { font-size: 22px; line-height: 1; }
 .th.add small { font-size: 11px; }
+
+.prow.sorting { user-select: none; -webkit-user-select: none; }
+.prow.dragging { box-shadow: 0 10px 28px rgba(42, 20, 12, .22); transform: scale(1.01); position: relative; z-index: 2; }
+.handle {
+  flex: none; width: 32px; height: 44px; display: grid; place-items: center; font-size: 22px; color: var(--muted);
+  cursor: grab; touch-action: none;
+}
+.prow.dragging .handle { cursor: grabbing; }
+.move-btns { display: flex; gap: 6px; flex: none; }
+.move-btns .btn { width: 40px; padding: 0; }

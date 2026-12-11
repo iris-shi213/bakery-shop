@@ -148,6 +148,11 @@ async function supabaseApi() {
     async setProductActive(id, active) {
       must(await sb.from("products").update({ active }).eq("id", id));
     },
+    async reorderProducts(ids) {
+      for (const [i, id] of ids.entries()) {
+        must(await sb.from("products").update({ sort: i }).eq("id", id));
+      }
+    },
     async deleteProduct(id) { must(await sb.from("products").delete().eq("id", id)); },
     async uploadImage(file) {
       const blob = await compressImage(file);
@@ -413,6 +418,11 @@ function demoApi() {
       else s.products.push(row);
       save(s);
       return row.id;
+    },
+    async reorderProducts(ids) {
+      const s = load();
+      ids.forEach((id, i) => { const p = s.products.find((x) => x.id === id); if (p) p.sort = i; });
+      save(s);
     },
     async setProductActive(id, active) {
       const s = load();
