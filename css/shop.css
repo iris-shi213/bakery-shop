@@ -240,3 +240,9 @@ main { max-width: 760px; margin: 0 auto; padding: 14px 14px; }
 
 /* Chinese headings: Noto Serif SC 700 (Latin stays Instrument Serif 400 because of font-synthesis: none) */
 .brand, .hero h1, .card h3, .detail-title, .sheet-head h2, .cart-line .info b, .done h2, .od-head h2, .logo { font-weight: 700; }
+
+/* Product detail: close button sits on the photo's top-right corner */
+.close-x.on-photo {
+  position: absolute; top: 12px; right: 12px; z-index: 2; width: 40px; height: 40px; font-size: 24px;
+  background: rgba(255, 255, 255, .92); color: var(--ink); box-shadow: 0 2px 8px rgba(0, 0, 0, .2);
+}
