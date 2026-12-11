@@ -42,6 +42,7 @@ All colors and fonts are CSS variables in `css/style.css` → `:root { ... }`. C
 | Price on card | `.card .price` | 26px |
 | Product detail title | `.detail-title` | 36px |
 | Big price in detail | `.big-price` | 42px |
+| Page content width (top bar, heading, banner, menu) | `--page-max` in `css/style.css` | 1028px (1000px visible inside the side padding) |
 | Gap between cards | `.grid` | 20px |
 | Page side padding | `main` | 14px |
 | Card corner radius | `.card` | 22px |
