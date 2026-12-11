@@ -327,6 +327,9 @@ function editProduct(p, nextSort = 0) {
     <label class="field"><span>英文名称（English name）</span><input id="pNameEn" maxlength="80" placeholder="留空则英文页面显示中文名" value="${h(draft.name_en || "")}"></label>
     <label class="field"><span>介绍（选填）</span><textarea id="pDesc" maxlength="500">${h(draft.description)}</textarea></label>
     <label class="field"><span>英文介绍（选填）</span><textarea id="pDescEn" maxlength="800">${h(draft.description_en || "")}</textarea></label>
+    <label class="field"><span>食用和存放说明（选填）</span><textarea id="pCare" maxlength="600" placeholder="例如：常温保存 2 天；吃不完切片冷冻；吃前烤 3 分钟">${h(draft.care || "")}</textarea>
+      <div class="hint">客户下单后会弹出这段说明，并能保存成图片。每一行会单独成一行显示。</div></label>
+    <label class="field"><span>English care instructions (optional)</span><textarea id="pCareEn" maxlength="900">${h(draft.care_en || "")}</textarea></label>
     <div class="section-title" style="font-weight:700;margin:6px 0 8px">规格与价格</div>
     <div id="vrows"></div>
     <button class="btn small secondary" id="addV">+ 加一个规格</button>
@@ -477,6 +480,8 @@ function editProduct(p, nextSort = 0) {
     draft.description = $("#pDesc", sheet).value.trim();
     draft.name_en = $("#pNameEn", sheet).value.trim();
     draft.description_en = $("#pDescEn", sheet).value.trim();
+    draft.care = $("#pCare", sheet).value.trim();
+    draft.care_en = $("#pCareEn", sheet).value.trim();
     draft.active = $("#pActive", sheet).checked;
     if (!draft.name) return fail("请填写产品名称");
     for (const x of draft.variants) {

@@ -124,6 +124,7 @@ async function supabaseApi() {
         ...imageFields(p),
         name: p.name, description: p.description || "",
         name_en: p.name_en || "", description_en: p.description_en || "",
+        care: p.care || "", care_en: p.care_en || "",
         active: !!p.active, sort: Number(p.sort) || 0,
       };
       let id = p.id;
@@ -217,7 +218,9 @@ function addDays(iso, n) {
 function seed() {
   const t = todayLA();
   const p = (name, name_en, description, description_en, label, bg, variants, sort) => ({
-    id: uid(), name, name_en, description, description_en, image_url: label ? placeholder(label, bg) : null, active: true, sort,
+    id: uid(), name, name_en, description, description_en,
+    care: "（示例）常温密封保存 2 天；吃不完请切片冷冻，可保存 2 周。冷冻后吃前用烤箱 180°C 烤 3–5 分钟。",
+    care_en: "(Sample) Keep sealed at room temperature for 2 days. Slice and freeze leftovers for up to 2 weeks; reheat at 350°F for 3–5 minutes.", image_url: label ? placeholder(label, bg) : null, active: true, sort,
     created_at: new Date().toISOString(),
     variants: variants.map((v, i) => ({ id: uid(), sort: i, sale_price: null, stock: null, name_en: "", ...v })),
   });
@@ -406,6 +409,7 @@ function demoApi() {
         id: p.id || uid(), name: p.name, description: p.description || "",
         ...imageFields(p),
         name_en: p.name_en || "", description_en: p.description_en || "",
+        care: p.care || "", care_en: p.care_en || "",
         active: !!p.active, sort: Number(p.sort) || 0, created_at: new Date().toISOString(),
         variants: p.variants.map((v, i) => ({
           id: v.id || uid(), name: v.name || "", name_en: v.name_en || "", price: Number(v.price), sort: i,

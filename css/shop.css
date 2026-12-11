@@ -200,6 +200,21 @@ main { max-width: 760px; margin: 0 auto; padding: 14px 14px; }
 .total-row .price { font-size: 38px; color: var(--ink); }
 .err { background: #f6d9d3; color: #a1402f; padding: 10px 12px; border-radius: 12px; font-size: 14px; margin-bottom: 12px; }
 
+/* 食用和存放说明弹窗 */
+.care-modal {
+  position: fixed; inset: 0; z-index: 80; background: rgba(30, 20, 12, .55);
+  display: grid; place-items: center; padding: 16px; animation: fade .18s ease-out;
+}
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+.care-box {
+  background: var(--bg); border-radius: 20px; width: 100%; max-width: 480px; max-height: 90vh; overflow: auto;
+  padding: 18px 18px calc(18px + env(safe-area-inset-bottom));
+}
+.care-img { border-radius: 14px; overflow: hidden; background: var(--accent-soft); min-height: 160px; display: grid; place-items: center; }
+.care-img img { width: 100%; display: block; -webkit-touch-callout: default; user-select: auto; }
+.care-btns { display: flex; gap: 10px; margin-top: 14px; }
+.care-btns .btn { flex: 1; text-decoration: none; }
+
 /* 我的订单 */
 .order-row {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;

@@ -557,11 +557,119 @@ function showDone(res, lines, name, contact) {
     <p class="hint" style="text-align:center;margin:14px 0 0">${h(t("seeMyOrders"))}</p>
     <button class="btn block secondary" style="margin-top:12px" id="okBtn">${h(t("ok"))}</button>`);
   sheet.querySelector("#okBtn").onclick = closeSheet;
+  // 稍等一下再弹出食用说明，让客户先看到「订单已提交」
+  setTimeout(() => showCare(lines.map((l) => l.p), res.order_no), 700);
   // 详细地址不公开，下单成功后用订单号+联系方式去拿
   api.lookupOrder(res.order_no, contact).then((o) => {
     const box = sheet.querySelector("#doneLoc");
     if (o && box && box.isConnected) { box.innerHTML = locationHtml(o); bindLocation(box); }
   }).catch(() => {});
+}
+
+// ---------- 食用和存放说明 ----------
+// 下单后弹窗：把这单里有说明的产品排成一张图片，客户可以保存
+const IN_WECHAT = /MicroMessenger/i.test(navigator.userAgent);
+
+function careItems(prods) {
+  const seen = new Set();
+  return prods.filter((p) => p && !seen.has(p.id) && seen.add(p.id))
+    .map((p) => ({ name: pick(p, "name"), text: pick(p, "care").trim() }))
+    .filter((x) => x.text);
+}
+
+// 按宽度断行：中文按字，英文按词
+function wrapText(ctx, text, maxW) {
+  const out = [];
+  text.split(/\n/).forEach((para) => {
+    if (!para.trim()) { out.push(""); return; }
+    const tokens = para.match(/[A-Za-z0-9'’.,;:!?()%°/–-]+\s*|\s+|./g) || [];
+    let line = "";
+    tokens.forEach((tk) => {
+      if (ctx.measureText(line + tk).width > maxW && line) { out.push(line.trimEnd()); line = tk.trimStart(); }
+      else line += tk;
+    });
+    if (line) out.push(line.trimEnd());
+  });
+  return out;
+}
+
+async function careImage(items, orderNo) {
+  try { await document.fonts.ready; } catch {}
+  const W = 1080, P = 80, cs = getComputedStyle(document.documentElement);
+  const ink = cs.getPropertyValue("--ink").trim() || "#2a140c";
+  const muted = cs.getPropertyValue("--muted").trim() || "#7d6558";
+  const accent = cs.getPropertyValue("--blue").trim() || "#8c3323";
+  const bg = cs.getPropertyValue("--bg").trim() || "#fbf8f4";
+  const card = cs.getPropertyValue("--tint-1").trim() || "#f8efe7";
+  const serif = '"Noto Serif SC", "Songti SC", serif';
+  const sans = '-apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
+  const c = document.createElement("canvas");
+  const ctx = c.getContext("2d");
+  // 先算高度
+  ctx.font = `34px ${sans}`;
+  const blocks = items.map((it) => ({ ...it, lines: wrapText(ctx, it.text, W - P * 2 - 64) }));
+  const blockH = (b) => 32 + 52 + 18 + b.lines.length * 54 + 32;
+  const H = 286 + blocks.reduce((n, b) => n + blockH(b) + 28, 0) + 90;
+  c.width = W; c.height = H;
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = accent; ctx.fillRect(0, 0, W, 16);
+  let y = 120;
+  ctx.fillStyle = muted; ctx.font = `30px ${sans}`;
+  ctx.fillText(pick(settings, "shop_name") || "", P, y);
+  if (orderNo) { const t = `#${orderNo}`; ctx.fillText(t, W - P - ctx.measureText(t).width, y); }
+  y += 96;
+  ctx.fillStyle = ink; ctx.font = `700 64px ${serif}`;
+  ctx.fillText(t("careTitle"), P, y);
+  y += 70;
+  blocks.forEach((b) => {
+    const h0 = blockH(b);
+    ctx.fillStyle = card;
+    if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(P, y, W - P * 2, h0, 28); ctx.fill(); } else ctx.fillRect(P, y, W - P * 2, h0);
+    let yy = y + 32 + 44;
+    ctx.fillStyle = ink; ctx.font = `700 42px ${serif}`;
+    ctx.fillText(b.name, P + 32, yy);
+    yy += 18;
+    ctx.font = `34px ${sans}`; ctx.fillStyle = ink;
+    b.lines.forEach((ln) => { yy += 54; ctx.fillText(ln, P + 32, yy - 12); });
+    y += h0 + 28;
+  });
+  ctx.fillStyle = muted; ctx.font = `26px ${sans}`;
+  ctx.fillText(location.host || "", P, H - 46);
+  return c.toDataURL("image/png");
+}
+
+async function showCare(prods, orderNo) {
+  const items = careItems(prods);
+  if (!items.length) return false;
+  document.getElementById("careModal")?.remove();
+  const m = document.createElement("div");
+  m.id = "careModal";
+  m.className = "care-modal";
+  m.innerHTML = `<div class="care-box" role="dialog" aria-label="${h(t("careTitle"))}">
+    <div class="sheet-head"><h2>${h(t("careTitle"))}</h2><button class="close-x" aria-label="${h(t("close"))}">×</button></div>
+    <div class="care-img"><div class="loading">…</div></div>
+    <p class="hint" style="text-align:center;margin:10px 0 0">${h(IN_WECHAT ? t("careLongPress") : t("careLater"))}</p>
+    <div class="care-btns">
+      ${IN_WECHAT ? "" : `<a class="btn" id="careDl" download="care-${h(orderNo || "info")}.png">${h(t("careSave"))}</a>`}
+      <button class="btn secondary" id="careOk">${h(t("careGot"))}</button>
+    </div>
+  </div>`;
+  document.body.appendChild(m);
+  const close = () => m.remove();
+  m.addEventListener("click", (e) => { if (e.target === m) close(); });
+  m.querySelector(".close-x").onclick = close;
+  m.querySelector("#careOk").onclick = close;
+  const url = await careImage(items, orderNo);
+  if (!m.isConnected) return true;
+  m.querySelector(".care-img").innerHTML = `<img src="${url}" alt="${h(t("careTitle"))}">`;
+  const dl = m.querySelector("#careDl");
+  if (dl) dl.href = url;
+  return true;
+}
+
+// 订单详情里的商品名 → 现在菜单里的产品（用来找说明）
+function productsForItems(items) {
+  return (items || []).map((it) => products.find((p) => p.name === it.product_name)).filter(Boolean);
 }
 
 // ---------- 我的订单 ----------
@@ -683,12 +791,15 @@ function showOrderDetail(o, contact) {
       ${(o.items || []).map((it) => `<div class="r"><span>${h(itemName(it))} ×${it.qty}</span><span>${money(it.unit_price * it.qty)}</span></div>`).join("")}
       <div class="r" style="border-top:1px solid var(--line);margin-top:6px;padding-top:8px"><span>${h(t("total"))}</span><b class="price">${money(o.total)}</b></div>
     </div>
+    ${careItems(productsForItems(o.items)).length && o.status !== "cancelled" ? `<button class="btn small secondary" id="careBtn" style="margin:4px 0 12px">${h(t("careOpen"))}</button>` : ""}
     ${manage}
     ${o.status === "pending" && payInfo ? `<div class="pay"><b>${h(t("payment"))}</b>${h(payInfo)}</div>` : ""}
     ${active ? locationHtml(o) : ""}`);
   bindLocation(sheet);
   sheet.querySelector(".close-x").onclick = closeSheet;
   sheet.querySelector("#backBtn").onclick = openMyOrders;
+  const cb = sheet.querySelector("#careBtn");
+  if (cb) cb.onclick = () => showCare(productsForItems(o.items), o.order_no);
   if (!open) return;
 
   const errBox = sheet.querySelector("#mErr");
