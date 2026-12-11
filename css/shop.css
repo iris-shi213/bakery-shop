@@ -47,7 +47,7 @@ main { max-width: 760px; margin: 0 auto; padding: 14px 14px; }
 .demo-bar a { color: var(--ink); font-weight: 600; margin-left: 4px; }
 
 /* 商品卡片：上面名字价格，下面大图 */
-.grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
+.grid { display: grid; grid-template-columns: 1fr; gap: 20px; }
 @media (min-width: 640px) { .grid { grid-template-columns: 1fr 1fr; } }
 .loading, .empty { grid-column: 1 / -1; text-align: center; color: var(--muted); padding: 40px 0; }
 
