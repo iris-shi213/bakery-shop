@@ -219,7 +219,7 @@ async function renderProducts(v) {
         ${sortMode ? `<span class="handle" aria-label="拖动排序">⠿</span>` : ""}
         ${cover ? `<img src="${h(cover.url)}" alt="" style="${focusStyle(p)}">` : `<div class="noimg"></div>`}
         <div class="info">
-          <b>${h(p.name)} ${soldOut ? `<span class="tag grey">已售罄</span>` : ""}</b>
+          <b>${h(p.name)} ${p.featured ? `<span class="tag blue">主推</span>` : ""} ${soldOut ? `<span class="tag grey">已售罄</span>` : ""}</b>
           <small>${p.name_en ? h(p.name_en) : `<span style="color:#b23b2c">还没填英文名</span>`}</small>
           ${vs.map((x) => `<small>${h(x.name || "标准")}：${x.sale_price != null ? `${money(x.sale_price)}（原价 ${money(x.price)}）` : money(x.price)} · ${x.stock == null ? "不限量" : `库存 ${x.stock}`}</small>`).join("")}
         </div>
@@ -335,6 +335,8 @@ function editProduct(p, nextSort = 0) {
     <button class="btn small secondary" id="addV">+ 加一个规格</button>
     <p class="hint">只有一种规格时，规格名可以留空。活动价留空 = 不打折。库存留空 = 不限量，填 0 = 售罄。英文规格名留空则显示中文。</p>
     <label class="check"><input type="checkbox" id="pActive" ${draft.active ? "checked" : ""}> 上架（顾客能看到）</label>
+    <label class="check"><input type="checkbox" id="pFeatured" ${draft.featured ? "checked" : ""}> 主推：放进店铺首页顶部的轮播大图</label>
+    <p class="hint" style="margin-top:-8px">建议选 2 个。需要有照片、并且有货才会出现在轮播里。</p>
     <div id="pErr" class="err hidden"></div>
     <div class="row-btns">
       ${p ? `<button class="btn danger" id="delP">删除</button>` : ""}
@@ -483,6 +485,7 @@ function editProduct(p, nextSort = 0) {
     draft.care = $("#pCare", sheet).value.trim();
     draft.care_en = $("#pCareEn", sheet).value.trim();
     draft.active = $("#pActive", sheet).checked;
+    draft.featured = $("#pFeatured", sheet).checked;
     if (!draft.name) return fail("请填写产品名称");
     for (const x of draft.variants) {
       if (x.price === "" || isNaN(Number(x.price)) || Number(x.price) < 0) return fail("每个规格都要填价格");

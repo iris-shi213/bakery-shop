@@ -125,7 +125,7 @@ async function supabaseApi() {
         name: p.name, description: p.description || "",
         name_en: p.name_en || "", description_en: p.description_en || "",
         care: p.care || "", care_en: p.care_en || "",
-        active: !!p.active, sort: Number(p.sort) || 0,
+        active: !!p.active, featured: !!p.featured, sort: Number(p.sort) || 0,
       };
       let id = p.id;
       if (id) must(await sb.from("products").update(row).eq("id", id));
@@ -202,7 +202,7 @@ async function supabaseApi() {
 }
 
 // ---------------- 演示版本（数据存在 localStorage） ----------------
-const DEMO_KEY = "bakery-demo-v4";
+const DEMO_KEY = "bakery-demo-v5";
 
 function placeholder(label, bg) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600"><rect width="600" height="600" fill="${bg}"/><circle cx="300" cy="300" r="170" fill="#fff" opacity=".35"/><text x="300" y="330" font-size="84" text-anchor="middle" fill="#5a3d2b" font-family="PingFang SC, sans-serif">${label}</text></svg>`;
@@ -218,7 +218,7 @@ function addDays(iso, n) {
 function seed() {
   const t = todayLA();
   const p = (name, name_en, description, description_en, label, bg, variants, sort) => ({
-    id: uid(), name, name_en, description, description_en,
+    id: uid(), featured: sort <= 2, name, name_en, description, description_en,
     care: "（示例）常温密封保存 2 天；吃不完请切片冷冻，可保存 2 周。冷冻后吃前用烤箱 180°C 烤 3–5 分钟。",
     care_en: "(Sample) Keep sealed at room temperature for 2 days. Slice and freeze leftovers for up to 2 weeks; reheat at 350°F for 3–5 minutes.", image_url: label ? placeholder(label, bg) : null, active: true, sort,
     created_at: new Date().toISOString(),
@@ -410,7 +410,7 @@ function demoApi() {
         ...imageFields(p),
         name_en: p.name_en || "", description_en: p.description_en || "",
         care: p.care || "", care_en: p.care_en || "",
-        active: !!p.active, sort: Number(p.sort) || 0, created_at: new Date().toISOString(),
+        active: !!p.active, featured: !!p.featured, sort: Number(p.sort) || 0, created_at: new Date().toISOString(),
         variants: p.variants.map((v, i) => ({
           id: v.id || uid(), name: v.name || "", name_en: v.name_en || "", price: Number(v.price), sort: i,
           sale_price: v.sale_price === "" || v.sale_price == null ? null : Number(v.sale_price),
