@@ -275,11 +275,11 @@ main { max-width: var(--page-max); margin: 0 auto; padding: 14px 14px; }
 }
 /* Photo fills the right side and fades into the background on the left, like a cut-out */
 /* Text 60% : photo 40%. The photo keeps its left edge; anything that doesn't fit is cut off on the right.
-   Its first 20% fades in so the edge next to the text is soft. */
+   Its first 40% fades in so the edge next to the text is soft. */
 .banner-slide img {
   position: absolute; top: 0; right: 0; width: 40%; height: 100%; object-fit: cover;
-  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 20%);
-  mask-image: linear-gradient(to right, transparent 0, #000 20%);
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 40%);
+  mask-image: linear-gradient(to right, transparent 0, #000 40%);
 }
 .banner-text {
   position: absolute; left: 20px; top: 0; bottom: 30px; width: calc(60% - 32px);

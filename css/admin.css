@@ -129,8 +129,8 @@ main { max-width: 900px; margin: 0 auto; padding: 14px 12px; }
 .pv-banner.wide { aspect-ratio: 1000 / 260; }
 .pv-banner img {
   position: absolute; top: 0; right: 0; width: 40%; height: 100%; object-fit: cover;
-  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 20%);
-  mask-image: linear-gradient(to right, transparent 0, #000 20%);
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 40%);
+  mask-image: linear-gradient(to right, transparent 0, #000 40%);
 }
 .pv-banner .t { position: absolute; left: 6%; top: 28%; width: 44%; display: grid; gap: 5px; }
 .pv-banner .t i { display: block; height: 6px; border-radius: 3px; background: rgba(42, 20, 12, .55); }
