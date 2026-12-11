@@ -274,13 +274,15 @@ main { max-width: var(--page-max); margin: 0 auto; padding: 14px 14px; }
   aspect-ratio: 16 / 9; overflow: hidden; background: var(--tint-1);
 }
 /* Photo fills the right side and fades into the background on the left, like a cut-out */
+/* Text 60% : photo 40%. The photo keeps its left edge; anything that doesn't fit is cut off on the right.
+   Its first 40% fades in so the edge next to the text is soft. */
 .banner-slide img {
-  position: absolute; top: 0; right: 0; width: 62%; height: 100%; object-fit: cover;
-  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 45%);
-  mask-image: linear-gradient(to right, transparent 0, #000 45%);
+  position: absolute; top: 0; right: 0; width: 40%; height: 100%; object-fit: cover;
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 40%);
+  mask-image: linear-gradient(to right, transparent 0, #000 40%);
 }
 .banner-text {
-  position: absolute; left: 20px; top: 0; bottom: 30px; width: 48%;
+  position: absolute; left: 20px; top: 0; bottom: 30px; width: calc(60% - 32px);
   display: flex; flex-direction: column; justify-content: center; align-items: flex-start;
 }
 .banner-text h2 {
@@ -307,8 +309,7 @@ main { max-width: var(--page-max); margin: 0 auto; padding: 14px 14px; }
 .banner-dots button::after { content: ""; position: absolute; inset: -10px -4px; }
 @media (min-width: 640px) {
   .banner-slide { aspect-ratio: auto; height: 260px; }
-  .banner-slide img { width: 58%; }
-  .banner-text { left: 40px; width: 46%; }
+  .banner-text { left: 40px; width: calc(60% - 64px); }
   .banner-text h2 { font-size: 40px; }
   .banner-text p { font-size: 15px; }
   .banner-cta { font-size: 14px; min-height: 44px; padding: 0 18px; }
