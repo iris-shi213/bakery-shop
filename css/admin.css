@@ -120,3 +120,20 @@ main { max-width: 900px; margin: 0 auto; padding: 14px 12px; }
 .prow.dragging .handle { cursor: grabbing; }
 .move-btns { display: flex; gap: 6px; flex: none; }
 .move-btns .btn { width: 40px; padding: 0; }
+
+/* Banner photo editor (product editor → 主推). Mini previews mirror .banner-slide in css/shop.css */
+.banner-edit { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px; margin: -4px 0 14px; }
+.banner-previews { display: grid; grid-template-columns: 1fr 1.6fr; gap: 10px; align-items: end; }
+.banner-previews span { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+.pv-banner { position: relative; overflow: hidden; border-radius: 12px; background: var(--tint-1); aspect-ratio: 7 / 5; }
+.pv-banner.wide { aspect-ratio: 732 / 320; }
+.pv-banner img {
+  position: absolute; top: 0; right: 0; width: 62%; height: 100%; object-fit: cover;
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 45%);
+  mask-image: linear-gradient(to right, transparent 0, #000 45%);
+}
+.pv-banner.wide img { width: 58%; }
+.pv-banner .t { position: absolute; left: 8%; top: 28%; width: 34%; display: grid; gap: 5px; }
+.pv-banner .t i { display: block; height: 6px; border-radius: 3px; background: rgba(42, 20, 12, .55); }
+.pv-banner .t i:nth-child(2) { width: 75%; background: rgba(42, 20, 12, .25); }
+.pv-banner .t .btn-i { width: 45%; height: 9px; margin-top: 3px; background: var(--accent); }

@@ -125,7 +125,7 @@ async function supabaseApi() {
         name: p.name, description: p.description || "",
         name_en: p.name_en || "", description_en: p.description_en || "",
         care: p.care || "", care_en: p.care_en || "",
-        active: !!p.active, featured: !!p.featured, sort: Number(p.sort) || 0,
+        active: !!p.active, featured: !!p.featured, banner_image: bannerImage(p), sort: Number(p.sort) || 0,
       };
       let id = p.id;
       if (id) must(await sb.from("products").update(row).eq("id", id));
@@ -410,7 +410,7 @@ function demoApi() {
         ...imageFields(p),
         name_en: p.name_en || "", description_en: p.description_en || "",
         care: p.care || "", care_en: p.care_en || "",
-        active: !!p.active, featured: !!p.featured, sort: Number(p.sort) || 0, created_at: new Date().toISOString(),
+        active: !!p.active, featured: !!p.featured, banner_image: bannerImage(p), sort: Number(p.sort) || 0, created_at: new Date().toISOString(),
         variants: p.variants.map((v, i) => ({
           id: v.id || uid(), name: v.name || "", name_en: v.name_en || "", price: Number(v.price), sort: i,
           sale_price: v.sale_price === "" || v.sale_price == null ? null : Number(v.sale_price),
@@ -525,6 +525,13 @@ export function productImages(p) {
   return list
     .filter((im) => im && safeImg(im.url))
     .map((im) => ({ url: im.url, x: clampPct(im.x ?? 50), y: clampPct(im.y ?? 50) }));
+}
+
+// The photo uploaded for the top banner as {url, x, y}, or null if there isn't one
+export function bannerImage(p) {
+  const b = p && p.banner_image;
+  if (!b || !safeImg(b.url)) return null;
+  return { url: b.url, x: clampPct(b.x ?? 50), y: clampPct(b.y ?? 50) };
 }
 
 // Fields to save: the photo list, plus the cover mirrored into the old single-image columns

@@ -1,4 +1,4 @@
-import { getApi, IS_DEMO, money, escapeHtml as h, safeImg, focusStyle, isOpenDate, productImages } from "./api.js";
+import { getApi, IS_DEMO, money, escapeHtml as h, safeImg, focusStyle, isOpenDate, productImages, bannerImage } from "./api.js";
 import { t, pick, getLang, setLang, formatDateL, dateParts, formatDeadline } from "./i18n.js";
 
 const BREAD_SVG = `<svg class="placeholder-bread" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 30c0-9 10-15 22-15s22 6 22 15c0 3-2 5-4 5v13a3 3 0 0 1-3 3H17a3 3 0 0 1-3-3V35c-2 0-4-2-4-5z"/><path d="M24 26l4 6M32 24l3 7M40 26l3 6"/></svg>`;
@@ -201,7 +201,8 @@ function renderGrid() {
   });
 }
 
-// ---------- 顶部轮播大图：后台勾了「主推」、有照片、有货的产品 ----------
+// ---------- 顶部轮播大图：后台勾了「主推」、有货的产品 ----------
+// 图片用后台单独上传的轮播图；没传就先用产品封面
 // 每 3 秒自动换一张；手指滑动、鼠标悬停或刚点过圆点时先不自动换
 const BANNER_MS = 3000;
 let bannerTimer = null;
@@ -209,7 +210,7 @@ let bannerTimer = null;
 function renderBanner() {
   clearInterval(bannerTimer);
   const box = $("#banner");
-  const list = products.filter((p) => p.featured && (p.variants || []).some(available) && productImages(p).length);
+  const list = products.filter((p) => p.featured && (p.variants || []).some(available) && (bannerImage(p) || productImages(p)[0]));
   box.classList.toggle("hidden", !list.length);
   if (!list.length) { box.innerHTML = ""; return; }
   const arrow = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>`;
@@ -218,7 +219,7 @@ function renderBanner() {
   box.innerHTML = `
     <div class="banner-track">
       ${list.map((p, i) => {
-        const im = productImages(p)[0];
+        const im = bannerImage(p) || productImages(p)[0];
         const desc = pick(p, "description");
         return `<div class="banner-slide" data-id="${h(p.id)}" role="group" aria-roledescription="slide" aria-label="${h(t("slideN", { n: i + 1 }))}">
           <img src="${h(im.url)}" alt="" style="${focusStyle(im)}" ${i ? `loading="lazy"` : ""}>
