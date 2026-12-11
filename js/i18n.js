@@ -249,7 +249,8 @@ function detect() {
     const saved = localStorage.getItem(LANG_KEY);
     if (saved === "en" || saved === "zh") return saved;
   } catch {}
-  return /^zh/i.test(navigator.language || "") ? "zh" : "en";
+  // Default to Chinese for everyone; customers can switch with the EN button (remembered) or a ?lang=en link
+  return "zh";
 }
 
 let lang = detect();
