@@ -1,4 +1,4 @@
-import { getApi, IS_DEMO, money, formatDate, todayLA, escapeHtml as h, safeImg, focusStyle, clampPct, deadlineDate } from "./api.js";
+import { getApi, IS_DEMO, money, formatDate, todayLA, escapeHtml as h, safeImg, focusStyle, clampPct, deadlineDate, productImages } from "./api.js";
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -46,6 +46,7 @@ async function boot() {
   $("#logoutBtn").onclick = async () => { await api.signOut(); showLogin(); };
   $$(".tabs button").forEach((b) => b.addEventListener("click", () => {
     tab = b.dataset.tab;
+    sortMode = false;
     $$(".tabs button").forEach((x) => x.classList.toggle("on", x === b));
     render();
   }));
@@ -205,27 +206,103 @@ function orderCard(o) {
 }
 
 // ---------- 产品 ----------
+let sortMode = false;
+
 async function renderProducts(v) {
   const products = await api.listProducts();
-  v.innerHTML = `
-    <div class="toolbar"><span class="hint">关掉开关 = 下架；库存全部为 0 时顾客端会自动隐藏。</span><span class="spacer"></span><button class="btn small" id="newP">+ 新增产品</button></div>
-    ${products.map((p) => {
-      const vs = (p.variants || []).sort((a, b) => a.sort - b.sort);
-      const soldOut = vs.length && vs.every((x) => x.stock === 0);
-      return `
-        <div class="panel prow">
-          ${safeImg(p.image_url) ? `<img src="${h(safeImg(p.image_url))}" alt="" style="${focusStyle(p)}">` : `<div class="noimg"></div>`}
-          <div class="info">
-            <b>${h(p.name)} ${soldOut ? `<span class="tag grey">已售罄</span>` : ""}</b>
-            <small>${p.name_en ? h(p.name_en) : `<span style="color:#b23b2c">还没填英文名</span>`}</small>
-            ${vs.map((x) => `<small>${h(x.name || "标准")}：${x.sale_price != null ? `${money(x.sale_price)}（原价 ${money(x.price)}）` : money(x.price)} · ${x.stock == null ? "不限量" : `库存 ${x.stock}`}</small>`).join("")}
-          </div>
+  const rowHtml = (p) => {
+    const vs = (p.variants || []).sort((a, b) => a.sort - b.sort);
+    const soldOut = vs.length && vs.every((x) => x.stock === 0);
+    const cover = productImages(p)[0];
+    return `
+      <div class="panel prow ${sortMode ? "sorting" : ""}" data-id="${h(p.id)}">
+        ${sortMode ? `<span class="handle" aria-label="拖动排序">⠿</span>` : ""}
+        ${cover ? `<img src="${h(cover.url)}" alt="" style="${focusStyle(p)}">` : `<div class="noimg"></div>`}
+        <div class="info">
+          <b>${h(p.name)} ${soldOut ? `<span class="tag grey">已售罄</span>` : ""}</b>
+          <small>${p.name_en ? h(p.name_en) : `<span style="color:#b23b2c">还没填英文名</span>`}</small>
+          ${vs.map((x) => `<small>${h(x.name || "标准")}：${x.sale_price != null ? `${money(x.sale_price)}（原价 ${money(x.price)}）` : money(x.price)} · ${x.stock == null ? "不限量" : `库存 ${x.stock}`}</small>`).join("")}
+        </div>
+        ${sortMode ? `
+          <div class="move-btns">
+            <button class="btn small ghost" data-up aria-label="上移">↑</button>
+            <button class="btn small ghost" data-down aria-label="下移">↓</button>
+          </div>` : `
           <label class="switch" title="上架/下架"><input type="checkbox" data-toggle="${h(p.id)}" ${p.active ? "checked" : ""}><span></span></label>
-          <button class="btn small ghost" data-edit="${h(p.id)}">编辑</button>
-        </div>`;
-    }).join("") || `<div class="empty-state">还没有产品，点右上角新增一个。</div>`}`;
+          <button class="btn small ghost" data-edit="${h(p.id)}">编辑</button>`}
+      </div>`;
+  };
+  v.innerHTML = `
+    <div class="toolbar">
+      ${sortMode
+        ? `<span class="hint">按住左边 ⠿ 拖动，或用 ↑ ↓ 调整顺序。顾客看到的菜单就是这个顺序。</span><span class="spacer"></span>
+           <button class="btn small ghost" id="sortCancel">取消</button><button class="btn small" id="sortDone">完成</button>`
+        : `<span class="hint">关掉开关 = 下架；库存全部为 0 时顾客端会自动隐藏。</span><span class="spacer"></span>
+           ${products.length > 1 ? `<button class="btn small ghost" id="sortStart">调整顺序</button>` : ""}
+           <button class="btn small" id="newP">+ 新增产品</button>`}
+    </div>
+    <div id="plist">${products.map(rowHtml).join("") || `<div class="empty-state">还没有产品，点右上角新增一个。</div>`}</div>`;
 
-  $("#newP", v).onclick = () => editProduct(null);
+  if (sortMode) {
+    const list = $("#plist", v);
+    const refreshBtns = () => {
+      const rows = $$(".prow", list);
+      rows.forEach((r, i) => {
+        $("[data-up]", r).disabled = i === 0;
+        $("[data-down]", r).disabled = i === rows.length - 1;
+      });
+    };
+    refreshBtns();
+    list.addEventListener("click", (e) => {
+      const row = e.target.closest(".prow");
+      if (!row) return;
+      if (e.target.closest("[data-up]") && row.previousElementSibling) list.insertBefore(row, row.previousElementSibling);
+      if (e.target.closest("[data-down]") && row.nextElementSibling) list.insertBefore(row.nextElementSibling, row);
+      refreshBtns();
+    });
+    // 拖动：按住把手上下移动，经过其他行的中线就交换位置
+    $$(".handle", list).forEach((hd) => {
+      hd.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        const row = hd.closest(".prow");
+        row.classList.add("dragging");
+        // 监听 window：拖动时这一行会在 DOM 里移动，挂在把手上的监听会丢
+        const onMove = (ev) => {
+          const rows = $$(".prow", list).filter((r) => r !== row);
+          const after = rows.find((r) => { const b = r.getBoundingClientRect(); return ev.clientY < b.top + b.height / 2; });
+          if (after) { if (row.nextElementSibling !== after) list.insertBefore(row, after); }
+          else if (list.lastElementChild !== row) list.appendChild(row);
+        };
+        const onUp = () => {
+          row.classList.remove("dragging");
+          window.removeEventListener("pointermove", onMove);
+          window.removeEventListener("pointerup", onUp);
+          window.removeEventListener("pointercancel", onUp);
+          refreshBtns();
+        };
+        window.addEventListener("pointermove", onMove);
+        window.addEventListener("pointerup", onUp);
+        window.addEventListener("pointercancel", onUp);
+      });
+    });
+    $("#sortCancel", v).onclick = () => { sortMode = false; render(); };
+    $("#sortDone", v).onclick = async (e) => {
+      e.target.disabled = true;
+      try {
+        await api.reorderProducts($$(".prow", list).map((r) => r.dataset.id));
+        sortMode = false;
+        toast("顺序已保存");
+        render();
+      } catch (er) { e.target.disabled = false; toast(errMsg(er)); }
+    };
+    return;
+  }
+
+  const ss = $("#sortStart", v);
+  if (ss) ss.onclick = () => { sortMode = true; render(); };
+  // 新产品排在最后
+  const nextSort = products.reduce((m, p) => Math.max(m, Number(p.sort) || 0), -1) + 1;
+  $("#newP", v).onclick = () => editProduct(null, nextSort);
   $$("[data-edit]", v).forEach((b) => b.onclick = () => editProduct(products.find((p) => p.id === b.dataset.edit)));
   $$("[data-toggle]", v).forEach((c) => c.onchange = async () => {
     try {
@@ -235,9 +312,9 @@ async function renderProducts(v) {
   });
 }
 
-function editProduct(p) {
+function editProduct(p, nextSort = 0) {
   const draft = p ? JSON.parse(JSON.stringify(p)) : {
-    name: "", name_en: "", description: "", description_en: "", image_url: "", image_focus_x: 50, image_focus_y: 50, active: true, sort: 0,
+    name: "", name_en: "", description: "", description_en: "", image_url: "", image_focus_x: 50, image_focus_y: 50, active: true, sort: nextSort,
     variants: [{ name: "", name_en: "", price: "", sale_price: "", stock: "" }],
   };
   draft.variants = (draft.variants || []).sort((a, b) => a.sort - b.sort);
@@ -254,7 +331,6 @@ function editProduct(p) {
     <div id="vrows"></div>
     <button class="btn small secondary" id="addV">+ 加一个规格</button>
     <p class="hint">只有一种规格时，规格名可以留空。活动价留空 = 不打折。库存留空 = 不限量，填 0 = 售罄。英文规格名留空则显示中文。</p>
-    <label class="field" style="margin-top:14px"><span>排序（数字小的排前面）</span><input id="pSort" type="number" inputmode="numeric" value="${h(draft.sort)}"></label>
     <label class="check"><input type="checkbox" id="pActive" ${draft.active ? "checked" : ""}> 上架（顾客能看到）</label>
     <div id="pErr" class="err hidden"></div>
     <div class="row-btns">
@@ -262,39 +338,49 @@ function editProduct(p) {
       <button class="btn" id="saveP">保存</button>
     </div>`);
 
-  // ---- 照片：上传 + 点选焦点 + 裁切预览 ----
-  draft.image_focus_x = clampPct(draft.image_focus_x ?? 50);
-  draft.image_focus_y = clampPct(draft.image_focus_y ?? 50);
+  // ---- 照片：多张上传、排序、设封面，每张单独设焦点 ----
+  const MAX_PHOTOS = 8;
+  draft.images = productImages(draft);
+  let selIdx = 0;
+  let uploading = "";
   const imgBox = $("#imgBox", sheet);
-  let uploading = false;
-  const fileInput = `<input type="file" accept="image/*" class="img-input" hidden>`;
+  const fileInput = `<input type="file" accept="image/*" multiple class="img-input" hidden>`;
   const renderImg = () => {
-    const u = safeImg(draft.image_url);
-    if (!u || uploading) {
-      imgBox.innerHTML = `<label class="img-drop"><span>${uploading ? "上传中…" : "点这里上传照片<br><small>手机拍的也可以，会自动压缩。上传后可以点选面包的位置</small>"}</span>${uploading ? "" : fileInput}</label>`;
+    const ims = draft.images;
+    if (selIdx >= ims.length) selIdx = Math.max(ims.length - 1, 0);
+    if (!ims.length) {
+      imgBox.innerHTML = `<label class="img-drop"><span>${uploading ? h(uploading) : `点这里上传照片（可以一次选多张，最多 ${MAX_PHOTOS} 张）<br><small>手机拍的也可以，会自动压缩。第一张是封面</small>`}</span>${uploading ? "" : fileInput}</label>`;
     } else {
-      const src = h(u);
+      const cur = ims[selIdx];
+      const src = h(cur.url);
       imgBox.innerHTML = `
+        <div class="thumbs">
+          ${ims.map((im, i) => `<button type="button" class="th ${i === selIdx ? "on" : ""}" data-i="${i}" aria-label="第 ${i + 1} 张">
+            <img src="${h(im.url)}" alt="" style="${focusStyle(im)}">${i === 0 ? `<span class="cover-tag">封面</span>` : ""}</button>`).join("")}
+          ${ims.length < MAX_PHOTOS ? `<label class="th add" aria-label="添加照片">${uploading ? `<small>${h(uploading)}</small>` : `<span>+</span><small>添加</small>${fileInput}`}</label>` : ""}
+        </div>
         <div class="focus-stage"><div class="focus-inner">
           <img src="${src}" alt="" draggable="false">
           <span class="focus-dot"></span>
         </div></div>
-        <p class="hint" style="text-align:center;margin:6px 0 10px">点照片上面包的位置（可以拖动），下面是顾客看到的裁切效果</p>
+        <p class="hint" style="text-align:center;margin:6px 0 10px">第 ${selIdx + 1} / ${ims.length} 张：点照片上面包的位置（可以拖动），下面是顾客看到的裁切效果</p>
         <div class="focus-previews">
-          <div><span>菜单卡片</span><div class="pv pv-card"><img src="${src}" alt=""></div></div>
+          <div><span>${selIdx === 0 ? "菜单卡片" : "菜单卡片（只用封面）"}</span><div class="pv pv-card"><img src="${src}" alt=""></div></div>
           <div><span>商品详情</span><div class="pv pv-detail"><img src="${src}" alt=""></div></div>
         </div>
         <div class="focus-actions">
-          <label class="btn small secondary">换一张照片${fileInput}</label>
-          <button type="button" class="btn small ghost" id="focusCenter">居中</button>
-          <button type="button" class="btn small ghost" id="imgRemove">删除照片</button>
+          ${selIdx > 0 ? `<button type="button" class="btn small secondary" data-act="cover">设为封面</button>` : ""}
+          <button type="button" class="btn small ghost" data-act="left" ${selIdx === 0 ? "disabled" : ""}>← 前移</button>
+          <button type="button" class="btn small ghost" data-act="right" ${selIdx === ims.length - 1 ? "disabled" : ""}>后移 →</button>
+          <button type="button" class="btn small ghost" data-act="center">居中</button>
+          <button type="button" class="btn small danger" data-act="del">删除这张</button>
         </div>`;
       applyFocus();
       const inner = $(".focus-inner", imgBox);
       const setFrom = (e) => {
         const r = $("img", inner).getBoundingClientRect();
-        draft.image_focus_x = clampPct(((e.clientX - r.left) / r.width) * 100);
-        draft.image_focus_y = clampPct(((e.clientY - r.top) / r.height) * 100);
+        cur.x = clampPct(((e.clientX - r.left) / r.width) * 100);
+        cur.y = clampPct(((e.clientY - r.top) / r.height) * 100);
         applyFocus();
       };
       let dragging = false;
@@ -302,30 +388,48 @@ function editProduct(p) {
       inner.addEventListener("pointermove", (e) => { if (dragging) setFrom(e); });
       inner.addEventListener("pointerup", () => { dragging = false; });
       inner.addEventListener("pointercancel", () => { dragging = false; });
-      $("#focusCenter", imgBox).onclick = () => { draft.image_focus_x = 50; draft.image_focus_y = 50; applyFocus(); };
-      $("#imgRemove", imgBox).onclick = () => { draft.image_url = ""; renderImg(); };
+      $$(".th[data-i]", imgBox).forEach((b) => b.onclick = () => { selIdx = Number(b.dataset.i); renderImg(); });
+      const move = (from, to) => {
+        const [im] = ims.splice(from, 1);
+        ims.splice(to, 0, im);
+        selIdx = to;
+        renderImg();
+      };
+      $$("[data-act]", imgBox).forEach((b) => b.onclick = () => {
+        const act = b.dataset.act;
+        if (act === "cover") move(selIdx, 0);
+        else if (act === "left") move(selIdx, selIdx - 1);
+        else if (act === "right") move(selIdx, selIdx + 1);
+        else if (act === "center") { cur.x = 50; cur.y = 50; applyFocus(); }
+        else if (act === "del") { ims.splice(selIdx, 1); renderImg(); }
+      });
     }
     const input = $(".img-input", imgBox);
-    if (input) input.onchange = onFile;
+    if (input) input.onchange = onFiles;
   };
   const applyFocus = () => {
+    const cur = draft.images[selIdx];
     const dot = $(".focus-dot", imgBox);
-    if (!dot) return;
-    dot.style.left = draft.image_focus_x + "%";
-    dot.style.top = draft.image_focus_y + "%";
-    $$(".pv img", imgBox).forEach((im) => { im.style.objectPosition = `${draft.image_focus_x}% ${draft.image_focus_y}%`; });
+    if (!dot || !cur) return;
+    dot.style.left = cur.x + "%";
+    dot.style.top = cur.y + "%";
+    $$(".pv img", imgBox).forEach((im) => { im.style.objectPosition = `${cur.x}% ${cur.y}%`; });
+    const th = $(`.th[data-i="${selIdx}"] img`, imgBox);
+    if (th) th.style.objectPosition = `${cur.x}% ${cur.y}%`;
   };
-  const onFile = async (e) => {
-    const f = e.target.files[0];
-    if (!f) return;
-    uploading = true;
-    renderImg();
-    try {
-      draft.image_url = await api.uploadImage(f);
-      draft.image_focus_x = 50;
-      draft.image_focus_y = 50;
-    } catch (er) { toast("上传失败：" + errMsg(er)); }
-    uploading = false;
+  const onFiles = async (e) => {
+    const files = [...e.target.files].slice(0, MAX_PHOTOS - draft.images.length);
+    if (!files.length) return;
+    let firstNew = draft.images.length;
+    for (const [i, f] of files.entries()) {
+      uploading = `上传中 ${i + 1}/${files.length}…`;
+      renderImg();
+      try {
+        draft.images.push({ url: await api.uploadImage(f), x: 50, y: 50 });
+      } catch (er) { toast("上传失败：" + errMsg(er)); }
+    }
+    uploading = "";
+    selIdx = Math.min(firstNew, draft.images.length - 1);
     renderImg();
   };
   renderImg();
@@ -373,7 +477,6 @@ function editProduct(p) {
     draft.description = $("#pDesc", sheet).value.trim();
     draft.name_en = $("#pNameEn", sheet).value.trim();
     draft.description_en = $("#pDescEn", sheet).value.trim();
-    draft.sort = $("#pSort", sheet).value || 0;
     draft.active = $("#pActive", sheet).checked;
     if (!draft.name) return fail("请填写产品名称");
     for (const x of draft.variants) {
