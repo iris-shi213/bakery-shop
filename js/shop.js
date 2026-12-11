@@ -298,8 +298,9 @@ function openProduct(id) {
   const anySale = vs.some((v) => v.sale_price != null && Number(v.sale_price) < Number(v.price));
   const next = pickupDates.find((d) => remainingFor(d) > 0);
   const sheet = openSheet(`
-    <div class="detail-pic" style="background:${tint}">${galleryHtml(p)}</div>
-    <div class="sheet-head" style="align-items:flex-start"><h2 class="detail-title">${h(pick(p, "name"))}</h2><button class="close-x" aria-label="${h(t("close"))}">×</button></div>
+    <div class="detail-pic" style="background:${tint}">${galleryHtml(p)}
+      <button class="close-x on-photo" aria-label="${h(t("close"))}">×</button></div>
+    <div class="sheet-head" style="align-items:flex-start"><h2 class="detail-title">${h(pick(p, "name"))}</h2></div>
     ${anySale || vs.length > 1 ? `<div class="detail-tags">
       ${anySale ? `<span class="tag red">${h(t("sale"))}</span>` : ""}
       ${vs.length > 1 ? vs.map((v) => `<span class="tag blue">${h(vName(v) || t("standard"))}</span>`).join("") : ""}
