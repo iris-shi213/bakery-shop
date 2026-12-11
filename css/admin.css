@@ -128,12 +128,11 @@ main { max-width: 900px; margin: 0 auto; padding: 14px 12px; }
 .pv-banner { position: relative; overflow: hidden; border-radius: 12px; background: var(--tint-1); aspect-ratio: 16 / 9; }
 .pv-banner.wide { aspect-ratio: 1000 / 260; }
 .pv-banner img {
-  position: absolute; top: 0; right: 0; width: 62%; height: 100%; object-fit: cover;
-  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 45%);
-  mask-image: linear-gradient(to right, transparent 0, #000 45%);
+  position: absolute; top: 0; right: 0; width: 40%; height: 100%; object-fit: cover;
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 20%);
+  mask-image: linear-gradient(to right, transparent 0, #000 20%);
 }
-.pv-banner.wide img { width: 58%; }
-.pv-banner .t { position: absolute; left: 8%; top: 28%; width: 34%; display: grid; gap: 5px; }
+.pv-banner .t { position: absolute; left: 6%; top: 28%; width: 44%; display: grid; gap: 5px; }
 .pv-banner .t i { display: block; height: 6px; border-radius: 3px; background: rgba(42, 20, 12, .55); }
 .pv-banner .t i:nth-child(2) { width: 75%; background: rgba(42, 20, 12, .25); }
 .pv-banner .t .btn-i { width: 45%; height: 9px; margin-top: 3px; background: var(--accent); }

@@ -222,7 +222,7 @@ function renderBanner() {
         const im = bannerImage(p) || productImages(p)[0];
         const desc = pick(p, "description");
         return `<div class="banner-slide" data-id="${h(p.id)}" role="group" aria-roledescription="slide" aria-label="${h(t("slideN", { n: i + 1 }))}">
-          <img src="${h(im.url)}" alt="" style="${focusStyle(im)}" ${i ? `loading="lazy"` : ""}>
+          <img src="${h(im.url)}" alt="" style="object-position:0% ${im.y}%" ${i ? `loading="lazy"` : ""}>
           <div class="banner-text">
             <h2>${h(pick(p, "name"))}</h2>
             ${desc ? `<p>${h(desc)}</p>` : ""}
