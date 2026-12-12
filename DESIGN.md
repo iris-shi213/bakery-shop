@@ -1,66 +1,77 @@
 # Design reference
 
 Where every design value lives, so you (or Claude Code) can find and change it fast.
-All colors and fonts are CSS variables in `css/style.css` → `:root { ... }`. Change a variable once and it updates everywhere.
 
-## Colors — `css/style.css` `:root`
+The customer page follows the "Bakery Order Web v2" design: white page, dark-brown ink, cream shapes behind cut-out breads, gold "score line" accents, a kraft-paper cart drawer and a receipt-style order ticket.
 
-| Variable | Value | Used for |
-|---|---|---|
-| `--bg` | `#fbf8f4` | Page background |
-| `--card` | `#ffffff` | Panels, inputs, white surfaces |
-| `--ink` | `#2a140c` | Main text |
-| `--muted` | `#7d6558` | Secondary text, hints |
-| `--line` | `#eadfd3` | Borders, dividers |
-| `--accent` | `#200b00` | **Primary buttons** (Add to cart, Place order), bottom cart bar |
-| `--accent-ink` | `#ffffff` | Text on primary buttons |
-| `--blue` | `#8c3323` | **Brand rust**: notice banner, logo, selected date/option, quantity button. (Name is historical; it isn't blue.) |
-| `--accent-soft` | `#fcebd9` | Soft peach fills: info rows, secondary buttons, close button |
-| `--caramel` / `--caramel-soft` | `#f3a83b` / `#fdeed6` | Cart badge, notice dot / "Next pickup" chip |
-| `--tint-1` … `--tint-4` | `#f8efe7` | Product card / photo background (all the same now) |
-| `--ok`, `--warn` (+ `-soft`) | | Status tags (paid, low stock) |
+- **Customer page colors and fonts:** `css/shop.css` → `:root { ... }` at the top. These override the shared values, so the admin is not affected.
+- **Admin colors and fonts:** `css/style.css` → `:root { ... }` (shared base; the admin uses these as they are).
 
-## Fonts — `css/style.css` `:root`
+## Colors (customer page) — `css/shop.css` `:root`
 
 | Variable | Value | Used for |
 |---|---|---|
-| `--serif` | Instrument Serif → Noto Serif SC → Songti | Headings, product names, prices, date numbers. Latin uses Instrument Serif; Chinese uses Noto Serif SC 700 |
-| `--font` | System sans (PingFang SC, etc.) | Body text, buttons, inputs, small labels |
+| `--ink` / `--accent` | `#2B140C` | Text, primary buttons, notice bar, cart pill, selected option/date, footer |
+| `--gold` (also `--blue`) | `#B8692A` | Hover on buttons, handwritten count, score lines, low-stock text, care image top bar |
+| `--gold-light` | `#E9B872` | Cart badge, score icon in the dark pill, footer score band, phone cart bar button |
+| `--cream` | `#FBF1E3` | Blob / oval behind breads, detail picture background, chips |
+| `--kraft` | `#D9B98E` | Cart and "order placed" drawers |
+| `--input-bg` | `#FBF4EA` | Text fields |
+| `--thumb-bg` | `#F4E6D1` | Cart line thumbnails |
+| `--line` | `#EFE7DE` | Hairlines (header, menu heading) |
+| `--divider` | `#E2CDB3` | Small score band in the product detail |
+| `--muted` | `#7A6355` | Secondary text |
+| Overlay | `rgba(43,20,12,.5)` | `.sheet-backdrop` |
 
-- Fonts load from Google Fonts in `index.html` and `admin.html` (`<link ... family=Instrument+Serif...&family=Noto+Serif+SC:wght@700>`).
-- `html { font-synthesis: none; }` keeps browsers from faking a bold Instrument Serif (it has one weight).
-- Which headings are bold: last rule in `css/shop.css` (`.brand, .hero h1, .card h3, ... { font-weight: 700; }`).
+## Fonts (customer page) — `css/shop.css` `:root`
+
+| Variable | Font | Used for |
+|---|---|---|
+| `--head` | Noto Sans SC 900 | Shop name, hero title, menu title, detail title, drawer titles |
+| `--font` | Bricolage Grotesque (+ Noto Sans SC for Chinese) | Body, buttons, prices |
+| `--hand` | Caveat / Long Cang | Handwritten item count in the cart |
+| `--mono` | Space Mono | Receipt ticket |
+
+Fonts load from Google Fonts in `index.html` (one `<link>`). The care-instructions image (`careImage()` in `js/shop.js`) uses Noto Sans SC 900 for titles.
 
 ## Sizes & spacing — `css/shop.css`
 
 | Element | Selector | Current |
 |---|---|---|
-| Shop name (top bar) | `.brand` | 20px |
-| "本周菜单" heading | `.hero h1` | 36px |
-| Shop intro under the heading | `.intro` | 14px, 12px above |
-| Product name on card | `.card h3` | 24px |
-| Price on card | `.card .price` | 26px |
-| Product detail title | `.detail-title` | 36px |
-| Big price in detail | `.big-price` | 42px |
-| Page content width (top bar, heading, banner, menu) | `--page-max` in `css/style.css` | 1028px (1000px visible inside the side padding) |
-| Gap between cards | `.grid` | 20px |
-| Page side padding | `main` | 14px |
-| Card corner radius | `.card` | 22px |
-| Card photo ratio | `.card` | 4:3 |
-| Detail photo ratio | `.detail-pic` | 4:3 |
-| Quantity / + button | `.plus`, `.qty-pill`, `.stepper-pill` | 44px tall |
+| Page content width | `--page-max` | 1200px |
+| Page side padding | `--pad` | 16–32px (`clamp`) |
+| Header height | `.head-in` | 72px (60px on phones) |
+| Hero title | `.hero h1` | 40–76px |
+| Menu title | `.menu-head h2` | 32px |
+| Product name / price on card | `.card h3`, `.card .price` | 20px / 24px |
+| Card picture ratio | `.art` | 4:3 |
+| Gap between cards | `.grid` | 36–64px rows, 40px columns |
+| Quick-add button | `.plus`, `.qty-pill`, `.stepper-pill` | 56px tall, opens to 152px |
+| Product detail | `.sheet.modal` | max 940px wide, radius 28px |
+| Cart drawer | `.sheet.drawer` | `min(460px, 100%)` wide, full height |
+
+## Pictures
+
+- **Cut-outs** (transparent PNG or WebP) are shown whole on a cream blob (menu) or oval (hero), slightly tilted, and tilt the other way on hover. `isCutout()` in `js/shop.js` decides by file type.
+- **Normal photos** (JPEG) are cropped into a rounded 4:3 box.
+- Admin uploads keep transparency (`compressImage()` in `js/api.js` saves WebP/PNG when the picture has a transparent background).
+- Blob shapes: `blobPath()` / `BLOBS` in `js/shop.js`.
 
 ## Layout pieces — where to look
 
 | Piece | HTML / JS | CSS |
 |---|---|---|
-| Top bar (logo, name, EN, My orders, cart) | `index.html` `.topbar` | `css/shop.css` top |
-| Top banner (featured products, rotates every 3s; own photo uploaded in Admin → product → 主推) | `index.html` `#banner`, `js/shop.js` → `renderBanner()` (`BANNER_MS`); editor in `js/admin.js` → `renderBannerEdit()` | `.banner`, `.banner-slide`, `.banner-text`, `.banner-dots` |
-| Menu cards | `js/shop.js` → `renderGrid()` | `.card`, `.card-body`, `.buy-line` |
-| Quantity button (+ / 1× / − n +) | `js/shop.js` → `controlHtml()` | `.plus`, `.qty-pill`, `.stepper-pill` |
-| Product detail sheet + photo gallery | `js/shop.js` → `openProduct()`, `galleryHtml()` | `.detail-pic`, `.gallery`, `.gal-*` |
-| Checkout sheet + date cards | `js/shop.js` → `openCheckout()` | `.day`, `.day-scroll`, `.cart-line` |
-| Order placed + care-instructions popup | `js/shop.js` → `showDone()`, `showCare()`, `careImage()` | `.done`, `.care-modal` |
+| Notice bar | `index.html` `#notice` | `.notice-bar` |
+| Header (logo, name, menu link, My orders, 中 / EN, cart pill) | `index.html` `.site-head` | `.site-head`, `.nav`, `.lang-btn`, `.cart-pill` |
+| Hero (featured products, rotates every 3s; picture uploaded in Admin → product → 主推) | `index.html` `#banner`, `js/shop.js` → `renderBanner()` (`BANNER_MS`); editor in `js/admin.js` → `renderBannerEdit()` | `.hero-*`, `.pill`, `.oval` |
+| Score-line divider | `js/shop.js` → `scoreBand()` | `.score-band` |
+| Menu cards | `js/shop.js` → `renderGrid()`, `artHtml()` | `.card`, `.art`, `.card-info`, `.meta` |
+| Quick-add (+ / 1× / − n +) | `js/shop.js` → `controlHtml()` | `.plus`, `.qty-pill`, `.stepper-pill` |
+| Footer | `index.html` `.site-foot` | `.site-foot` |
+| Phone cart bar | `index.html` `#cartBar` | `.cart-bar` (hidden on screens 720px and wider) |
+| Product detail + photo gallery | `js/shop.js` → `openProduct()`, `galleryHtml()` | `.sheet.modal`, `.pd`, `.detail-pic`, `.gallery` |
+| Cart drawer + date cards | `js/shop.js` → `openCheckout()` | `.sheet.drawer`, `.kraft`, `.dr-*`, `.cart-line`, `.day` |
+| Order placed ticket + care popup | `js/shop.js` → `showDone()`, `showCare()`, `careImage()` | `.receipt`, `.tk-top`, `.care-modal` |
 | My orders | `js/shop.js` → `openMyOrders()`, `showOrderDetail()` | `.order-row`, `.od-head`, `.manage` |
 | Pickup location + map | `js/shop.js` → `locationHtml()` | `.loc`, `.map` |
 | All customer-facing text (中文 / English) | `js/i18n.js` → `DICT` | — |
@@ -68,7 +79,7 @@ All colors and fonts are CSS variables in `css/style.css` → `:root { ... }`. C
 
 ## Quick recipes
 
-- **Change the brand color:** edit `--blue` in `css/style.css`.
-- **Change primary button color:** edit `--accent`.
-- **Change a heading size:** find its selector in the table above, edit `font-size` in `css/shop.css`.
+- **Change the main color:** edit `--ink` (and `--accent`) in `css/shop.css`.
+- **Change the accent gold:** edit `--gold` in `css/shop.css`.
+- **Change a heading size:** find its selector above and edit `font-size` in `css/shop.css`.
 - **Change wording:** edit `js/i18n.js` (both `zh` and `en`). Shop name, intro, notice and payment text are in Admin → Store settings, not in code.

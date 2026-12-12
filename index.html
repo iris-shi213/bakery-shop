@@ -10,7 +10,7 @@
   <meta property="og:description" content="周末现烤面包，点开选好口味和取货日期就能下单。Weekend bakes, order online for pickup.">
   <meta property="og:image" content="https://bakeryorder213.netlify.app/share.jpg">
   <meta property="og:type" content="website">
-  <meta name="theme-color" content="#fbf8f4">
+  <meta name="theme-color" content="#ffffff">
   <link rel="icon" href="favicon.ico" sizes="any">
   <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
   <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
@@ -19,7 +19,7 @@
   <meta property="og:image:height" content="800">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Noto+Serif+SC:wght@700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=Noto+Sans+SC:wght@400;500;700;900&family=Caveat:wght@500;700&family=Long+Cang&family=Space+Mono:wght@400;700&display=swap">
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/shop.css">
 </head>
@@ -29,32 +29,44 @@
 
   <div id="notice" class="notice-bar hidden"></div>
 
-  <header class="topbar">
-    <div class="logo" id="logo">周</div>
-    <div class="brand" id="shopName">　</div>
-    <button id="langBtn" class="lang-btn" type="button">EN</button>
-    <button id="ordersBtn" class="icon-btn" type="button" aria-label="我的订单">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>
-    </button>
-    <button id="cartBtn" class="icon-btn" type="button" aria-label="购物车">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14l-1.2 11.1a2 2 0 0 1-2 1.9H8.2a2 2 0 0 1-2-1.9L5 8z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/></svg>
-      <span class="badge hidden" id="cartBadge">0</span>
-    </button>
+  <header class="site-head">
+    <div class="head-in">
+      <a class="brand-link" href="#top" id="top">
+        <img class="logo" src="logo.svg" alt="" width="32" height="32">
+        <span class="brand" id="shopName">　</span>
+      </a>
+      <nav class="nav">
+        <a class="nav-link wide-only" href="#menu" data-i18n="menu"></a>
+        <button id="ordersBtn" class="nav-link" type="button" data-i18n="myOrders"></button>
+        <button id="langBtn" class="lang-btn" type="button"><span class="l-zh">中</span><span class="l-sep">/</span><span class="l-en">EN</span></button>
+        <button id="cartBtn" class="cart-pill" type="button"><span data-i18n="cart"></span><span class="badge" id="cartBadge">0</span></button>
+      </nav>
+    </div>
   </header>
 
-  <section id="banner" class="banner hidden"></section>
-
-  <section class="hero">
-    <h1><span data-i18n="menu"></span><sup id="count"></sup></h1>
-    <p id="shopIntro" class="intro"></p>
-    <div class="chip-row"><span id="nextPickup" class="chip-soft hidden"></span><span id="areaChip" class="chip-soft area hidden"></span></div>
-  </section>
-
-  <main>
+  <main class="page">
     <div id="demoBar" class="demo-bar hidden"><span data-i18n="demo"></span><a href="admin.html" data-i18n="demoLink"></a></div>
-    <div id="grid" class="grid"><div class="loading" data-i18n="loading"></div></div>
-    <p id="empty" class="empty hidden" data-i18n="empty"></p>
+
+    <section id="banner" class="hero hidden"></section>
+
+    <section id="menu" class="menu">
+      <div class="menu-head">
+        <h2><span data-i18n="menu"></span><sup id="count"></sup></h2>
+      </div>
+      <p id="shopIntro" class="intro"></p>
+      <div class="chip-row"><span id="nextPickup" class="chip-soft hidden"></span><span id="areaChip" class="chip-soft area hidden"></span></div>
+      <div id="grid" class="grid"><div class="loading" data-i18n="loading"></div></div>
+      <p id="empty" class="empty hidden" data-i18n="empty"></p>
+    </section>
   </main>
+
+  <footer class="site-foot">
+    <svg class="score-band gold" width="100%" height="14" aria-hidden="true"><defs><pattern id="scoreFoot" width="26" height="14" patternUnits="userSpaceOnUse"><path d="M6 12L16 2" stroke="#E9B872" stroke-width="3" stroke-linecap="round"/></pattern></defs><rect width="100%" height="14" fill="url(#scoreFoot)"/></svg>
+    <div class="foot-in">
+      <span class="foot-brand" id="footName"></span>
+      <span class="foot-area" id="footArea"></span>
+    </div>
+  </footer>
 
   <div id="cartBar" class="cart-bar hidden">
     <button class="cart-sum" id="cartSum" type="button"><b id="cartCount">0</b> <span data-i18n="items"></span> · <span class="price" id="cartTotal"></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
