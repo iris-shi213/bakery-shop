@@ -47,6 +47,15 @@ function uid() {
     "id-" + Date.now().toString(36) + Math.random().toString(36).slice(2);
 }
 
+// 图片里有没有透明的像素（抠图）
+function hasAlpha(ctx, w, h) {
+  try {
+    const d = ctx.getImageData(0, 0, w, h).data;
+    for (let i = 3; i < d.length; i += 16) if (d[i] < 250) return true;
+  } catch {}
+  return false;
+}
+
 // 把手机拍的大图压缩到最长边 1200px，减少上传时间和流量
 export async function compressImage(file, maxSide = 1200, quality = 0.85) {
   const url = URL.createObjectURL(file);
@@ -61,7 +70,14 @@ export async function compressImage(file, maxSide = 1200, quality = 0.85) {
     const c = document.createElement("canvas");
     c.width = Math.round(img.width * scale);
     c.height = Math.round(img.height * scale);
-    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    const ctx = c.getContext("2d");
+    ctx.drawImage(img, 0, 0, c.width, c.height);
+    // 透明背景的抠图（PNG/WebP）保留透明：存成 WebP（浏览器不支持时退回 PNG）；普通照片照旧存 JPEG
+    if (hasAlpha(ctx, c.width, c.height)) {
+      const webp = await new Promise((res) => c.toBlob(res, "image/webp", quality));
+      if (webp && webp.type === "image/webp") return webp;
+      return await new Promise((res) => c.toBlob(res, "image/png"));
+    }
     return await new Promise((res) => c.toBlob(res, "image/jpeg", quality));
   } finally {
     URL.revokeObjectURL(url);
@@ -157,8 +173,9 @@ async function supabaseApi() {
     async deleteProduct(id) { must(await sb.from("products").delete().eq("id", id)); },
     async uploadImage(file) {
       const blob = await compressImage(file);
-      const path = `${uid()}.jpg`;
-      must(await sb.storage.from("product-images").upload(path, blob, { contentType: "image/jpeg" }));
+      const ext = { "image/webp": "webp", "image/png": "png" }[blob.type] || "jpg";
+      const path = `${uid()}.${ext}`;
+      must(await sb.storage.from("product-images").upload(path, blob, { contentType: blob.type || "image/jpeg" }));
       return sb.storage.from("product-images").getPublicUrl(path).data.publicUrl;
     },
     async listPickupDates() {
@@ -202,12 +219,7 @@ async function supabaseApi() {
 }
 
 // ---------------- 演示版本（数据存在 localStorage） ----------------
-const DEMO_KEY = "bakery-demo-v5";
-
-function placeholder(label, bg) {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600"><rect width="600" height="600" fill="${bg}"/><circle cx="300" cy="300" r="170" fill="#fff" opacity=".35"/><text x="300" y="330" font-size="84" text-anchor="middle" fill="#5a3d2b" font-family="PingFang SC, sans-serif">${label}</text></svg>`;
-  return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
-}
+const DEMO_KEY = "bakery-demo-v6";
 
 function addDays(iso, n) {
   const [y, m, d] = iso.split("-").map(Number);
@@ -217,10 +229,11 @@ function addDays(iso, n) {
 
 function seed() {
   const t = todayLA();
-  const p = (name, name_en, description, description_en, label, bg, variants, sort) => ({
+  const p = (name, name_en, description, description_en, img, variants, sort) => ({
     id: uid(), featured: sort <= 2, name, name_en, description, description_en,
+    images: img ? [{ url: `images/cutouts/${img}.webp`, x: 50, y: 50 }] : [],
     care: "（示例）常温密封保存 2 天；吃不完请切片冷冻，可保存 2 周。冷冻后吃前用烤箱 180°C 烤 3–5 分钟。",
-    care_en: "(Sample) Keep sealed at room temperature for 2 days. Slice and freeze leftovers for up to 2 weeks; reheat at 350°F for 3–5 minutes.", image_url: label ? placeholder(label, bg) : null, active: true, sort,
+    care_en: "(Sample) Keep sealed at room temperature for 2 days. Slice and freeze leftovers for up to 2 weeks; reheat at 350°F for 3–5 minutes.", image_url: img ? `images/cutouts/${img}.webp` : null, active: true, sort,
     created_at: new Date().toISOString(),
     variants: variants.map((v, i) => ({ id: uid(), sort: i, sale_price: null, stock: null, name_en: "", ...v })),
   });
@@ -238,15 +251,18 @@ function seed() {
       payment_info_en: "Please pay via Zelle within 24 hours:\nyour-email@example.com (include your order number)\nWeChat Pay also works.",
     },
     products: [
+      p("葱香火腿手撕包", "Scallion & Ham Pull-Apart", "柔软面团层层卷入肉松、火腿丁和香葱，一条一条撕着吃。",
+        "Soft dough rolled with pork floss, diced ham and scallions. Pull it apart strip by strip.", "scallion",
+        [{ name: "", price: 8, stock: 12 }], 1),
       p("日式生吐司", "Japanese Milk Bread (Nama Shokupan)", "不用烤也能直接吃的柔软生吐司，奶香浓郁。",
-        "Soft, milky Japanese-style bread. Delicious even without toasting.", "", "",
-        [{ name: "", price: 6, stock: 12 }], 1),
-      p("香葱肉松吐司", "Scallion Pork Floss Toast", "香葱和肉松的咸香组合。",
-        "Savory scallion and pork floss.", "", "",
-        [{ name: "", price: 8, stock: 4 }], 2),
-      p("咸蛋黄肉松巴斯克", "Salted Egg Yolk & Pork Floss Basque Cheesecake", "咸蛋黄配肉松的咸口巴斯克芝士蛋糕。",
-        "A savory take on Basque cheesecake with salted egg yolk and pork floss.", "", "",
-        [{ name: "2个装", name_en: "2 pcs", price: 8, stock: null }], 3),
+        "Soft, milky Japanese-style bread. Delicious even without toasting.", "milk-toast",
+        [{ name: "", price: 6, stock: 20 }], 2),
+      p("芝麻肠仔包", "Sesame Sausage Rolls", "软面团一圈圈裹住整根烟熏香肠，刷蛋液撒白芝麻烤到金黄。",
+        "Soft dough wrapped around a whole smoked sausage, brushed with egg and topped with sesame.", "sausage",
+        [{ name: "原味", name_en: "Plain", price: 5, stock: 4 }, { name: "芝士", name_en: "Cheese", price: 6, stock: 10 }], 3),
+      p("芝麻牛角包", "Sesame Crescent Rolls", "黄油面团卷成牛角形，表面撒满白芝麻，外酥内软。",
+        "Butter dough rolled into crescents and covered in sesame. Crisp outside, soft inside.", "sesame",
+        [{ name: "4个装", name_en: "4 pcs", price: 9, sale_price: 8, stock: null }], 4),
     ],
     pickupDates: [
       { id: uid(), date: addDays(t, 2), label: "下午 2–5 点", label_en: "2–5 PM", capacity: 20, booked: 14, active: true },
@@ -558,5 +574,6 @@ export function escapeHtml(s) {
 
 export function safeImg(url) {
   const u = String(url || "");
+  if (/^images\/[\w./-]+$/.test(u) && !u.includes("..")) return u;
   return u.startsWith("https://") || u.startsWith("data:image/") || u.startsWith("blob:") ? u : "";
 }
