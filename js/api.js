@@ -56,6 +56,26 @@ function hasAlpha(ctx, w, h) {
   return false;
 }
 
+// 抠图四周多余的透明边裁掉（留一点点边），这样面包在页面上是居中的
+function trimTransparent(c, ctx) {
+  const w = c.width, h = c.height;
+  let d;
+  try { d = ctx.getImageData(0, 0, w, h).data; } catch { return c; }
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (d[(y * w + x) * 4 + 3] > 24) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  }
+  if (x1 < 0) return c;
+  const pad = Math.round(Math.max(x1 - x0, y1 - y0) * 0.03);
+  x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad);
+  x1 = Math.min(w - 1, x1 + pad); y1 = Math.min(h - 1, y1 + pad);
+  if (x0 === 0 && y0 === 0 && x1 === w - 1 && y1 === h - 1) return c;
+  const out = document.createElement("canvas");
+  out.width = x1 - x0 + 1; out.height = y1 - y0 + 1;
+  out.getContext("2d").drawImage(c, x0, y0, out.width, out.height, 0, 0, out.width, out.height);
+  return out;
+}
+
 // 把手机拍的大图压缩到最长边 1200px，减少上传时间和流量
 export async function compressImage(file, maxSide = 1200, quality = 0.85) {
   const url = URL.createObjectURL(file);
@@ -74,9 +94,10 @@ export async function compressImage(file, maxSide = 1200, quality = 0.85) {
     ctx.drawImage(img, 0, 0, c.width, c.height);
     // 透明背景的抠图（PNG/WebP）保留透明：存成 WebP（浏览器不支持时退回 PNG）；普通照片照旧存 JPEG
     if (hasAlpha(ctx, c.width, c.height)) {
-      const webp = await new Promise((res) => c.toBlob(res, "image/webp", quality));
+      const out = trimTransparent(c, ctx);
+      const webp = await new Promise((res) => out.toBlob(res, "image/webp", quality));
       if (webp && webp.type === "image/webp") return webp;
-      return await new Promise((res) => c.toBlob(res, "image/png"));
+      return await new Promise((res) => out.toBlob(res, "image/png"));
     }
     return await new Promise((res) => c.toBlob(res, "image/jpeg", quality));
   } finally {

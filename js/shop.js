@@ -37,6 +37,47 @@ const imgTag = (im, lazy = true) => isCutout(im.url)
   ? `<img class="cut" src="${h(im.url)}" alt=""${lazy ? ` loading="lazy"` : ""}>`
   : `<img class="photo" src="${h(im.url)}" alt=""${lazy ? ` loading="lazy"` : ""} style="${focusStyle(im)}">`;
 
+// Cut-outs often have more empty (transparent) space on one side, so the bread looks off-center.
+// Find where the bread actually is in the picture and shift the <img> so the bread sits in the middle.
+// The shift is a % of the img's own box, so it stays right at any screen width.
+const cutoutBox = new Map(); // url -> Promise<{cx, cy, iw, ih} | null>
+function measureCutout(url) {
+  if (!cutoutBox.has(url)) cutoutBox.set(url, new Promise((resolve) => {
+    const im = new Image();
+    im.crossOrigin = "anonymous";
+    im.onload = () => {
+      try {
+        const k = Math.min(1, 200 / Math.max(im.naturalWidth, im.naturalHeight));
+        const w = Math.max(1, Math.round(im.naturalWidth * k)), hh = Math.max(1, Math.round(im.naturalHeight * k));
+        const c = document.createElement("canvas");
+        c.width = w; c.height = hh;
+        const ctx = c.getContext("2d");
+        ctx.drawImage(im, 0, 0, w, hh);
+        const d = ctx.getImageData(0, 0, w, hh).data;
+        let x0 = w, y0 = hh, x1 = -1, y1 = -1;
+        for (let y = 0; y < hh; y++) for (let x = 0; x < w; x++) {
+          if (d[(y * w + x) * 4 + 3] > 24) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+        }
+        if (x1 < 0) return resolve(null);
+        resolve({ cx: (x0 + x1 + 1) / 2 / w, cy: (y0 + y1 + 1) / 2 / hh, iw: im.naturalWidth, ih: im.naturalHeight });
+      } catch { resolve(null); } // picture host doesn't allow reading pixels: leave it as it is
+    };
+    im.onerror = () => resolve(null);
+    im.src = url;
+  }));
+  return cutoutBox.get(url);
+}
+function centerCutouts(root) {
+  root.querySelectorAll("img.cut").forEach(async (img) => {
+    const m = await measureCutout(img.src);
+    const W = img.offsetWidth, H = img.offsetHeight;
+    if (!m || !W || !H) return;
+    const k = Math.min(W / m.iw, H / m.ih); // object-fit: contain
+    img.style.setProperty("--dx", (-(m.cx - 0.5) * m.iw * k / W * 100).toFixed(2) + "%");
+    img.style.setProperty("--dy", (-(m.cy - 0.5) * m.ih * k / H * 100).toFixed(2) + "%");
+  });
+}
+
 // Gold "score lines" (like the cuts on a loaf) used as a small icon and as a divider band
 const SCORE_ICON = `<svg class="score-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M4 17l5-10M11 17l5-10M18 17l3-6"/></svg>`;
 let scoreSeq = 0;
@@ -459,6 +500,7 @@ function openProduct(id) {
     </div>`, "modal");
   sheet.querySelector(".close-x").onclick = closeSheet;
   bindGallery(sheet);
+  centerCutouts(sheet);
 
   const maxQty = () => {
     const cap = sel.stock == null ? 99 : sel.stock;
@@ -1020,6 +1062,7 @@ function renderAll() {
   renderBanner();
   renderGrid();
   renderCartBar();
+  centerCutouts(document);
 }
 
 async function load(quiet) {
