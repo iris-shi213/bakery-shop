@@ -30,10 +30,54 @@ function bindLocation(root) {
   };
 }
 
-// Cover photo (first image) for cards and thumbnails
+// A transparent PNG/WebP is treated as a cut-out: shown whole (contain) on a cream shape, slightly tilted.
+// A normal photo (JPEG) is cropped to fill a rounded box like before.
+const isCutout = (url) => /\.(png|webp)(\?|#|$)/i.test(url || "") || /^data:image\/(png|webp)/i.test(url || "");
+const imgTag = (im, lazy = true) => isCutout(im.url)
+  ? `<img class="cut" src="${h(im.url)}" alt=""${lazy ? ` loading="lazy"` : ""}>`
+  : `<img class="photo" src="${h(im.url)}" alt=""${lazy ? ` loading="lazy"` : ""} style="${focusStyle(im)}">`;
+
+// Gold "score lines" (like the cuts on a loaf) used as a small icon and as a divider band
+const SCORE_ICON = `<svg class="score-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M4 17l5-10M11 17l5-10M18 17l3-6"/></svg>`;
+let scoreSeq = 0;
+const scoreBand = (cls = "") => {
+  const id = "sc" + (++scoreSeq);
+  return `<svg class="score-band ${cls}" width="100%" aria-hidden="true"><defs><pattern id="${id}" width="18" height="10" patternUnits="userSpaceOnUse"><path d="M5 9L12 1" stroke-width="2.5" stroke-linecap="round"/></pattern></defs><rect width="100%" height="100%" fill="url(#${id})"/></svg>`;
+};
+
+// Soft hand-drawn blob behind each menu cut-out (same shapes as the design file)
+function blobPath(seed, n) {
+  let s = seed;
+  const rnd = () => (s = (s * 9301 + 49297) % 233280) / 233280;
+  const pts = [];
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2, r = 0.36 + rnd() * 0.14;
+    pts.push([50 + Math.cos(a) * r * 100, 52 + Math.sin(a) * r * 100]);
+  }
+  const P = (k) => pts[(k + n) % n];
+  let d = "M" + pts[0].map((v) => v.toFixed(1)).join(" ");
+  for (let i = 0; i < n; i++) {
+    const p0 = P(i - 1), p1 = P(i), p2 = P(i + 1), p3 = P(i + 2);
+    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
+    const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+    d += "C" + [c1, c2, p2].map((q) => q[0].toFixed(1) + " " + q[1].toFixed(1)).join(" ");
+  }
+  return d + "Z";
+}
+const BLOBS = [blobPath(7, 9), blobPath(23, 10), blobPath(41, 9), blobPath(88, 11)];
+
+// Menu card picture: blob + cut-out, a rounded photo, or the bread outline when there's no picture
+function artHtml(p, i) {
+  const im = productImages(p)[0];
+  if (im && !isCutout(im.url)) return `<div class="art-photo">${imgTag(im)}</div>`;
+  const blob = `<svg class="blob" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${BLOBS[i % BLOBS.length]}"/></svg>`;
+  return blob + (im ? imgTag(im) : `<div class="art-empty">${BREAD_SVG}</div>`);
+}
+
+// Cover photo (first image) for thumbnails
 const picHtml = (p) => {
   const im = productImages(p)[0];
-  return im ? `<img src="${h(im.url)}" alt="" loading="lazy" style="${focusStyle(im)}">` : BREAD_SVG;
+  return im ? imgTag(im) : BREAD_SVG;
 };
 
 // Swipeable gallery for the product detail; one photo shows like before
@@ -41,7 +85,7 @@ function galleryHtml(p) {
   const ims = productImages(p);
   if (ims.length <= 1) return picHtml(p);
   return `<div class="gallery" tabindex="0" aria-label="${h(pick(p, "name"))}">
-      ${ims.map((im) => `<div class="slide"><img src="${h(im.url)}" alt="" loading="lazy" style="${focusStyle(im)}"></div>`).join("")}
+      ${ims.map((im) => `<div class="slide">${imgTag(im)}</div>`).join("")}
     </div>
     <button class="gal-nav prev" type="button" aria-label="‹">‹</button>
     <button class="gal-nav next" type="button" aria-label="›">›</button>
@@ -105,12 +149,14 @@ function priceHtml(v) {
     : money(v.price);
 }
 
-function openSheet(inner) {
+// kind: "modal" (product detail, centered card) or "drawer" (cart / orders, slides in from the right).
+// Add "kraft" for the brown-paper cart look.
+function openSheet(inner, kind = "drawer") {
   closeSheet();
   const bd = document.createElement("div");
-  bd.className = "sheet-backdrop";
+  bd.className = `sheet-backdrop ${kind}`;
   bd.id = "sheet";
-  bd.innerHTML = `<div class="sheet" role="dialog">${inner}</div>`;
+  bd.innerHTML = `<div class="sheet ${kind}" role="dialog">${inner}</div>`;
   bd.addEventListener("click", (e) => { if (e.target === bd) closeSheet(); });
   document.body.appendChild(bd);
   document.body.style.overflow = "hidden";
@@ -126,7 +172,7 @@ function closeSheet() {
 function renderStatic() {
   document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = t(el.dataset.i18n); });
   const btn = $("#langBtn");
-  btn.textContent = getLang() === "en" ? "中文" : "EN";
+  btn.dataset.lang = getLang();
   btn.setAttribute("aria-label", getLang() === "en" ? "切换到中文" : "Switch to English");
 }
 
@@ -140,7 +186,7 @@ function toggleLang() {
 function renderHeader() {
   const name = pick(settings, "shop_name") || t("shopFallback");
   $("#shopName").textContent = name;
-  $("#logo").textContent = Array.from(name)[0] || "B";
+  $("#footName").textContent = name;
   document.title = name;
   $("#shopIntro").textContent = pick(settings, "intro");
   const n = $("#notice");
@@ -156,6 +202,15 @@ function renderHeader() {
   ac.innerHTML = area ? `${PIN_SVG}<span>${h(t("pickupAreaChip", { area }))}</span>` : "";
   ac.title = area ? t("addrAfterOrder") : "";
   ac.classList.toggle("hidden", !area);
+  $("#footArea").innerHTML = area ? `${PIN_SVG}<span>${h(t("pickupAreaChip", { area }))}</span>` : "";
+}
+
+// "还剩 n 份" / "现做，不限量" for a product (all its in-stock options together)
+function stockInfo(vs) {
+  const totalLeft = vs.every((v) => v.stock != null) ? vs.reduce((s, v) => s + v.stock, 0) : null;
+  if (totalLeft == null) return { text: t("unlimited"), low: false };
+  if (totalLeft <= 5) return { text: t("onlyLeft", { n: totalLeft }), low: true };
+  return { text: t("left", { n: totalLeft }), low: false };
 }
 
 function renderGrid() {
@@ -166,22 +221,22 @@ function renderGrid() {
   grid.innerHTML = list.map((p, i) => {
     const vs = p.variants.filter(available).sort((a, b) => unitPrice(a) - unitPrice(b));
     const cheapest = vs[0];
-    const totalLeft = vs.every((v) => v.stock != null) ? vs.reduce((s, v) => s + v.stock, 0) : null;
     const anySale = vs.some((v) => v.sale_price != null && Number(v.sale_price) < Number(v.price));
+    const st = stockInfo(vs);
     return `
       <div class="card" role="button" tabindex="0" data-id="${h(p.id)}">
-        <div class="pic">${picHtml(p)}</div>
-        <span class="details-chip" aria-hidden="true">${h(t("details"))}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span>
-        ${anySale || (totalLeft != null && totalLeft <= 5) ? `<div class="tags">
-          ${anySale ? `<span class="tag red">${h(t("sale"))}</span>` : ""}
-          ${totalLeft != null && totalLeft <= 5 ? `<span class="tag">${h(t("onlyLeft", { n: totalLeft }))}</span>` : ""}
-        </div>` : ""}
-        <div class="card-body">
-          <div class="buy-line">
-            <h3>${h(pick(p, "name"))}</h3>
-            <span class="price">${priceHtml(cheapest)}${vs.length > 1 ? `<span class="from">${h(t("from"))}</span>` : ""}</span>
-            <span class="qty-slot" data-ctl="${h(p.id)}">${controlHtml(p)}</span>
+        <div class="art">${artHtml(p, i)}
+          ${anySale ? `<span class="tag red sale-tag">${h(t("sale"))}</span>` : ""}
+        </div>
+        <div class="card-info">
+          <div class="card-text">
+            <div class="name-line">
+              <h3>${h(pick(p, "name"))}</h3>
+              <span class="price">${priceHtml(cheapest)}${vs.length > 1 ? `<span class="from">${h(t("from"))}</span>` : ""}</span>
+            </div>
+            <span class="meta${st.low ? " low" : ""}">${SCORE_ICON}${h(st.text)}</span>
           </div>
+          <span class="qty-slot" data-ctl="${h(p.id)}">${controlHtml(p)}</span>
         </div>
       </div>`;
   }).join("");
@@ -213,29 +268,43 @@ function renderBanner() {
   const list = products.filter((p) => p.featured && (p.variants || []).some(available) && (bannerImage(p) || productImages(p)[0]));
   box.classList.toggle("hidden", !list.length);
   if (!list.length) { box.innerHTML = ""; return; }
-  const arrow = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>`;
+  // The hero already shows the next pickup date, so the small chip under the menu title isn't needed
+  $("#nextPickup").classList.add("hidden");
+  const next = pickupDates.find((d) => remainingFor(d) > 0);
   box.setAttribute("aria-roledescription", "carousel");
   box.setAttribute("aria-label", t("bannerLabel"));
   box.innerHTML = `
-    <div class="banner-track">
+    <div class="hero-track">
       ${list.map((p, i) => {
         const im = bannerImage(p) || productImages(p)[0];
         const desc = pick(p, "description");
-        return `<div class="banner-slide" data-id="${h(p.id)}" role="group" aria-roledescription="slide" aria-label="${h(t("slideN", { n: i + 1 }))}">
-          <img src="${h(im.url)}" alt="" style="object-position:0% ${im.y}%" ${i ? `loading="lazy"` : ""}>
-          <div class="banner-text">
-            <h2>${h(pick(p, "name"))}</h2>
-            ${desc ? `<p>${h(desc)}</p>` : ""}
-            <button class="banner-cta" type="button">${h(t("bannerCta"))}${arrow}</button>
+        const vs = p.variants.filter(available).sort((a, b) => unitPrice(a) - unitPrice(b));
+        const art = isCutout(im.url)
+          ? `<div class="oval"></div><img class="cut" src="${h(im.url)}" alt=""${i ? ` loading="lazy"` : ""}>`
+          : `<img class="photo" src="${h(im.url)}" alt="" style="object-position:50% ${im.y}%"${i ? ` loading="lazy"` : ""}>`;
+        return `<div class="hero-slide" data-id="${h(p.id)}" role="group" aria-roledescription="slide" aria-label="${h(t("slideN", { n: i + 1 }))}">
+          <div class="hero-copy">
+            <div class="hero-kicker">
+              ${next ? `<span class="pill">${SCORE_ICON}${h(t("nextPickup", { date: formatDateL(next.date) }))}</span>` : ""}
+              <span class="hero-label">${h(t("bannerLabel"))}</span>
+            </div>
+            <h1>${h(pick(p, "name"))}</h1>
+            ${desc ? `<p class="hero-desc">${h(desc)}</p>` : ""}
+            <div class="hero-buy">
+              <button class="hero-cta" type="button">${h(t("bannerCta"))} · ${money(unitPrice(vs[0]))}${vs.length > 1 ? h(t("from")) : ""}</button>
+              <span class="hero-meta">${h(stockInfo(vs).text)}</span>
+            </div>
           </div>
+          <div class="hero-art${isCutout(im.url) ? "" : " is-photo"}">${art}</div>
         </div>`;
       }).join("")}
     </div>
-    ${list.length > 1 ? `<div class="banner-dots">${list.map((_, i) =>
-      `<button type="button" data-dot="${i}" aria-label="${h(t("slideN", { n: i + 1 }))}"${i ? "" : ` aria-current="true"`}></button>`).join("")}</div>` : ""}`;
+    ${list.length > 1 ? `<div class="hero-dots">${list.map((_, i) =>
+      `<button type="button" data-dot="${i}" aria-label="${h(t("slideN", { n: i + 1 }))}"${i ? "" : ` aria-current="true"`}></button>`).join("")}</div>` : ""}
+    ${scoreBand("divider")}`;
 
-  const track = box.querySelector(".banner-track");
-  track.querySelectorAll(".banner-slide").forEach((el) => el.addEventListener("click", () => openProduct(el.dataset.id)));
+  const track = box.querySelector(".hero-track");
+  track.querySelectorAll(".hero-slide").forEach((el) => el.addEventListener("click", () => openProduct(el.dataset.id)));
   if (list.length < 2) return;
 
   const n = list.length;
@@ -305,7 +374,7 @@ function updateControls() {
 
 function armCollapse() {
   clearTimeout(collapseTimer);
-  collapseTimer = setTimeout(() => { expandedId = null; updateControls(); }, 3000);
+  collapseTimer = setTimeout(() => { expandedId = null; updateControls(); }, 2600);
 }
 
 function changeQty(v, delta) {
@@ -355,35 +424,39 @@ function openProduct(id) {
   let sel = vs[0];
   let qty = 1;
   const desc = pick(p, "description");
-  const idx = products.filter((x) => (x.variants || []).some(available)).indexOf(p);
-  const tint = `var(--tint-${(Math.max(idx, 0) % 4) + 1})`;
   const anySale = vs.some((v) => v.sale_price != null && Number(v.sale_price) < Number(v.price));
   const next = pickupDates.find((d) => remainingFor(d) > 0);
+  const cover = productImages(p)[0];
+  const showVariants = !(vs.length === 1 && !vs[0].name);
   const sheet = openSheet(`
-    <div class="detail-pic" style="background:${tint}">${galleryHtml(p)}
-      <button class="close-x on-photo" aria-label="${h(t("close"))}">×</button></div>
-    <div class="sheet-head" style="align-items:flex-start"><h2 class="detail-title">${h(pick(p, "name"))}</h2></div>
-    ${anySale || vs.length > 1 ? `<div class="detail-tags">
-      ${anySale ? `<span class="tag red">${h(t("sale"))}</span>` : ""}
-      ${vs.length > 1 ? vs.map((v) => `<span class="tag blue">${h(vName(v) || t("standard"))}</span>`).join("") : ""}
-    </div>` : ""}
-    ${desc ? `<p class="detail-desc">${h(desc)}</p>` : ""}
-    <div class="info-row"><span>${h(t("stock"))}</span><b id="left"></b></div>
-    ${next ? `<div class="info-row"><span>${h(t("pickup"))}</span><b>${h(formatDateL(next.date))}</b></div>` : ""}
-    <div class="variants ${vs.length === 1 && !vs[0].name ? "hidden" : ""}">
-      ${vs.map((v) => `
-        <button class="variant" data-v="${h(v.id)}">
-          <span class="vn">${h(vName(v) || t("standard"))}</span>
-          <span class="vp price">${priceHtml(v)}</span>
-        </button>`).join("")}
-    </div>
-    <div class="qty-row"><span>${h(t("qty"))}</span>
-      <div class="stepper"><button data-d="-1" aria-label="${h(t("minus"))}">−</button><span id="q">1</span><button data-d="1" aria-label="${h(t("plus"))}">+</button></div>
-    </div>
-    <div class="buy-row">
-      <span class="big-price" id="bigPrice"></span>
-      <button class="btn" id="addBtn"></button>
-    </div>`);
+    <div class="pd">
+      <div class="detail-pic${cover && isCutout(cover.url) ? " cut-bg" : ""}">${galleryHtml(p)}</div>
+      <div class="pd-info">
+        <div class="pd-head">
+          <h2 class="detail-title">${h(pick(p, "name"))}</h2>
+          <button class="close-x" aria-label="${h(t("close"))}">×</button>
+        </div>
+        ${anySale ? `<div class="detail-tags"><span class="tag red">${h(t("sale"))}</span></div>` : ""}
+        <p class="pd-facts">${h(t("stock"))} <b id="left"></b>${next ? ` <span class="dot">·</span> ${h(t("pickup"))} <b>${h(formatDateL(next.date))}</b>` : ""}</p>
+        ${desc ? `<p class="detail-desc">${h(desc)}</p>` : ""}
+        ${scoreBand("small")}
+        <div class="${showVariants ? "" : "hidden"}">
+          <div class="section-title">${h(t("choose"))}</div>
+          <div class="variants">
+            ${vs.map((v) => `
+              <button class="variant" data-v="${h(v.id)}">
+                <span class="vn">${h(vName(v) || t("standard"))}</span>
+                <span class="vp price">${priceHtml(v)}</span>
+              </button>`).join("")}
+          </div>
+        </div>
+        <div class="section-title">${h(t("qty"))}</div>
+        <div class="buy-row">
+          <div class="stepper big"><button data-d="-1" aria-label="${h(t("minus"))}">−</button><span id="q">1</span><button data-d="1" aria-label="${h(t("plus"))}">+</button></div>
+          <button class="btn" id="addBtn"></button>
+        </div>
+      </div>
+    </div>`, "modal");
   sheet.querySelector(".close-x").onclick = closeSheet;
   bindGallery(sheet);
 
@@ -401,10 +474,9 @@ function openProduct(id) {
     sheet.querySelector("#left").textContent = sel.stock != null
       ? (m === 0 ? t("allInCart") : t("pcs", { n: sel.stock }))
       : t("unlimited");
-    sheet.querySelector("#bigPrice").textContent = money(unitPrice(sel) * Math.max(qty, 1));
     const btn = sheet.querySelector("#addBtn");
     btn.disabled = m === 0;
-    btn.textContent = t("addToCart");
+    btn.textContent = `${t("addToCart")} · ${money(unitPrice(sel) * Math.max(qty, 1))}`;
   };
   sheet.querySelectorAll(".variant").forEach((b) => b.addEventListener("click", () => {
     sel = vs.find((v) => v.id === b.dataset.v);
@@ -472,18 +544,22 @@ function openCheckout() {
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(CONTACT_KEY)) || {}; } catch {}
   const sheet = openSheet(`
-    <div class="sheet-head"><h2>${h(t("confirmOrder"))}</h2><button class="close-x" aria-label="${h(t("close"))}">×</button></div>
-    <div id="lines"></div>
-    <div class="section-title">${h(t("pickupDate"))}</div>
-    <div id="dates"></div>
-    <div class="section-title">${h(t("contactInfo"))}</div>
-    <label class="field"><span>${h(t("yourName"))}</span><input id="fName" maxlength="50" autocomplete="name" value="${h(saved.name || "")}"></label>
-    <label class="field"><span>${h(t("contact"))}</span><input id="fContact" maxlength="100" value="${h(saved.contact || "")}"></label>
-    <label class="field"><span>${h(t("note"))}</span><textarea id="fNote" maxlength="500" placeholder="${h(t("notePh"))}"></textarea></label>
-    <div id="err" class="err hidden"></div>
-    <div class="total-row"><span>${h(t("total"))}</span><span class="price" id="sum"></span></div>
-    <button class="btn block" id="submitBtn">${h(t("submit"))}</button>
-    <p class="hint" style="text-align:center;margin-top:10px">${h(t("payHint"))}</p>`);
+    <div class="dr-head"><div class="dr-title"><h2>${h(t("confirmOrder"))}</h2><span class="hand" id="cnt"></span></div><button class="close-x" aria-label="${h(t("close"))}">×</button></div>
+    <div class="dr-body">
+      <div id="lines"></div>
+      <div class="section-title">${h(t("pickupDate"))}</div>
+      <div id="dates"></div>
+      <div class="section-title">${h(t("contactInfo"))}</div>
+      <label class="field"><span>${h(t("yourName"))}</span><input id="fName" maxlength="50" autocomplete="name" value="${h(saved.name || "")}"></label>
+      <label class="field"><span>${h(t("contact"))}</span><input id="fContact" maxlength="100" value="${h(saved.contact || "")}"></label>
+      <label class="field"><span>${h(t("note"))}</span><textarea id="fNote" maxlength="500" placeholder="${h(t("notePh"))}"></textarea></label>
+      <div id="err" class="err hidden"></div>
+    </div>
+    <div class="dr-foot">
+      <div class="total-row"><span>${h(t("total"))}</span><span class="price" id="sum"></span></div>
+      <button class="btn block" id="submitBtn">${h(t("submit"))}</button>
+      <p class="hint">${h(t("payHint"))}</p>
+    </div>`, "drawer kraft");
   sheet.querySelector(".close-x").onclick = closeSheet;
 
   const render = () => {
@@ -543,6 +619,7 @@ function openCheckout() {
       }));
     }
     sheet.querySelector("#sum").textContent = money(total);
+    sheet.querySelector("#cnt").textContent = `${count} ${t("items")}`;
   };
   render();
 
@@ -602,24 +679,27 @@ function errorText(raw) {
 function showDone(res, lines, name, contact) {
   const payInfo = pick(settings, "payment_info");
   const label = getLang() === "en" && res.pickup_label_en ? res.pickup_label_en : (res.pickup_label || "");
+  const shopName = pick(settings, "shop_name") || t("shopFallback");
   const sheet = openSheet(`
-    <div class="done">
-      <div class="big">🧁</div>
-      <h2>${h(t("submitted"))}</h2>
-      <div class="hint">${h(t("screenshot"))}</div>
-    </div>
-    <div class="receipt">
-      <div class="r"><span>${h(t("orderNo"))}</span><b>#${h(res.order_no)}</b></div>
-      <div class="r"><span>${h(t("name"))}</span><span>${h(name)}</span></div>
-      <div class="r"><span>${h(t("pickup"))}</span><span>${h(formatDateL(res.pickup_date))} ${h(label)}</span></div>
-      ${lines.map((l) => `<div class="r"><span>${h(pick(l.p, "name"))}${vName(l.v) ? " · " + h(vName(l.v)) : ""} ×${l.qty}</span><span>${money(unitPrice(l.v) * l.qty)}</span></div>`).join("")}
-      <div class="r" style="border-top:1px solid var(--line);margin-top:6px;padding-top:8px"><span>${h(t("total"))}</span><b class="price">${money(res.total)}</b></div>
-    </div>
-    ${payInfo ? `<div class="pay"><b>${h(t("payment"))}</b>${h(payInfo)}</div>` : ""}
-    <div id="doneLoc"></div>
-    <p class="hint" style="text-align:center;margin:14px 0 0">${h(t("seeMyOrders"))}</p>
-    <button class="btn block secondary" style="margin-top:12px" id="okBtn">${h(t("ok"))}</button>`);
+    <div class="dr-head"><div class="dr-title"><h2>${h(t("submitted"))}</h2></div><button class="close-x" aria-label="${h(t("close"))}">×</button></div>
+    <div class="dr-body">
+      <p class="hint done-hint">${h(t("screenshot"))}</p>
+      <div class="receipt ticket">
+        <div class="tk-top"><img src="logo.svg" alt="" width="36" height="36"><b>${h(shopName)}</b></div>
+        <div class="r"><span>${h(t("orderNo"))}</span><b>#${h(res.order_no)}</b></div>
+        <div class="r"><span>${h(t("name"))}</span><span>${h(name)}</span></div>
+        <div class="r"><span>${h(t("pickup"))}</span><span>${h(formatDateL(res.pickup_date))} ${h(label)}</span></div>
+        <div class="rule"></div>
+        ${lines.map((l) => `<div class="r"><span>${h(pick(l.p, "name"))}${vName(l.v) ? " · " + h(vName(l.v)) : ""} ×${l.qty}</span><span>${money(unitPrice(l.v) * l.qty)}</span></div>`).join("")}
+        <div class="r total"><span>${h(t("total"))}</span><b class="price">${money(res.total)}</b></div>
+      </div>
+      ${payInfo ? `<div class="pay"><b>${h(t("payment"))}</b>${h(payInfo)}</div>` : ""}
+      <div id="doneLoc"></div>
+      <p class="hint" style="text-align:center;margin:14px 0 0">${h(t("seeMyOrders"))}</p>
+      <button class="btn block" style="margin-top:12px" id="okBtn">${h(t("ok"))}</button>
+    </div>`, "drawer kraft");
   sheet.querySelector("#okBtn").onclick = closeSheet;
+  sheet.querySelector(".close-x").onclick = closeSheet;
   // 稍等一下再弹出食用说明，让客户先看到「订单已提交」
   setTimeout(() => showCare(lines.map((l) => l.p), res.order_no), 700);
   // 详细地址不公开，下单成功后用订单号+联系方式去拿
@@ -664,7 +744,7 @@ async function careImage(items, orderNo) {
   const accent = cs.getPropertyValue("--blue").trim() || "#8c3323";
   const bg = cs.getPropertyValue("--bg").trim() || "#fbf8f4";
   const card = cs.getPropertyValue("--tint-1").trim() || "#f8efe7";
-  const serif = '"Noto Serif SC", "Songti SC", serif';
+  const serif = '"Noto Sans SC", "PingFang SC", sans-serif';
   const sans = '-apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
   const c = document.createElement("canvas");
   const ctx = c.getContext("2d");
@@ -681,7 +761,7 @@ async function careImage(items, orderNo) {
   ctx.fillText(pick(settings, "shop_name") || "", P, y);
   if (orderNo) { const t = `#${orderNo}`; ctx.fillText(t, W - P - ctx.measureText(t).width, y); }
   y += 96;
-  ctx.fillStyle = ink; ctx.font = `700 64px ${serif}`;
+  ctx.fillStyle = ink; ctx.font = `900 64px ${serif}`;
   ctx.fillText(t("careTitle"), P, y);
   y += 70;
   blocks.forEach((b) => {
@@ -772,7 +852,8 @@ async function openMyOrders() {
   let contact = "";
   try { contact = (JSON.parse(localStorage.getItem(CONTACT_KEY)) || {}).contact || ""; } catch {}
   const sheet = openSheet(`
-    <div class="sheet-head"><h2>${h(t("myOrders"))}</h2><button class="close-x" aria-label="${h(t("close"))}">×</button></div>
+    <div class="dr-head"><div class="dr-title"><h2>${h(t("myOrders"))}</h2></div><button class="close-x" aria-label="${h(t("close"))}">×</button></div>
+    <div class="dr-body">
     <div id="olist">${saved.length
       ? saved.map((o) => `<div class="order-row" data-no="${h(o.order_no)}"><div><b>#${h(o.order_no)}</b><small>${h(t("lookingUp"))}</small></div></div>`).join("")
       : `<p class="hint">${h(t("noOrdersYet"))}</p>`}</div>
@@ -783,6 +864,7 @@ async function openMyOrders() {
       <label class="field"><span>${h(t("contact"))}</span><input id="lkContact" maxlength="100" value="${h(contact)}"></label>
       <div id="lkErr" class="err hidden"></div>
       <button class="btn block" id="lkBtn">${h(t("lookup"))}</button>
+    </div>
     </div>`);
   sheet.querySelector(".close-x").onclick = closeSheet;
 
@@ -845,19 +927,21 @@ function showOrderDetail(o, contact) {
     }
   }
   const sheet = openSheet(`
-    <div class="sheet-head"><button class="back-btn" id="backBtn">‹ ${h(t("back"))}</button><button class="close-x" aria-label="${h(t("close"))}">×</button></div>
+    <div class="dr-head"><button class="back-btn" id="backBtn">‹ ${h(t("back"))}</button><button class="close-x" aria-label="${h(t("close"))}">×</button></div>
+    <div class="dr-body">
     <div class="od-head"><h2 class="serif">#${h(o.order_no)}</h2>${statusTag(o.status)}</div>
     <p class="hint" style="margin:4px 0 0">${h(t("hint_" + o.status))}</p>
     <div class="receipt">
       <div class="r"><span>${h(t("pickup"))}</span><span>${h(pickupText(o))}</span></div>
       <div class="r"><span>${h(t("orderedAt"))}</span><span>${h(createdText)}</span></div>
       ${(o.items || []).map((it) => `<div class="r"><span>${h(itemName(it))} ×${it.qty}</span><span>${money(it.unit_price * it.qty)}</span></div>`).join("")}
-      <div class="r" style="border-top:1px solid var(--line);margin-top:6px;padding-top:8px"><span>${h(t("total"))}</span><b class="price">${money(o.total)}</b></div>
+      <div class="r total"><span>${h(t("total"))}</span><b class="price">${money(o.total)}</b></div>
     </div>
     ${careItems(productsForItems(o.items)).length && o.status !== "cancelled" ? `<button class="btn small secondary" id="careBtn" style="margin:4px 0 12px">${h(t("careOpen"))}</button>` : ""}
     ${manage}
     ${o.status === "pending" && payInfo ? `<div class="pay"><b>${h(t("payment"))}</b>${h(payInfo)}</div>` : ""}
-    ${active ? locationHtml(o) : ""}`);
+    ${active ? locationHtml(o) : ""}
+    </div>`);
   bindLocation(sheet);
   sheet.querySelector(".close-x").onclick = closeSheet;
   sheet.querySelector("#backBtn").onclick = openMyOrders;

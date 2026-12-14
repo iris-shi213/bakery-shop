@@ -354,7 +354,7 @@ function editProduct(p, nextSort = 0) {
     const ims = draft.images;
     if (selIdx >= ims.length) selIdx = Math.max(ims.length - 1, 0);
     if (!ims.length) {
-      imgBox.innerHTML = `<label class="img-drop"><span>${uploading ? h(uploading) : `点这里上传照片（可以一次选多张，最多 ${MAX_PHOTOS} 张）<br><small>手机拍的也可以，会自动压缩。第一张是封面</small>`}</span>${uploading ? "" : fileInput}</label>`;
+      imgBox.innerHTML = `<label class="img-drop"><span>${uploading ? h(uploading) : `点这里上传照片（可以一次选多张，最多 ${MAX_PHOTOS} 张）<br><small>手机拍的也可以，会自动压缩。第一张是封面。去掉背景的透明 PNG 抠图在菜单上效果最好</small>`}</span>${uploading ? "" : fileInput}</label>`;
     } else {
       const cur = ims[selIdx];
       const src = h(cur.url);
@@ -447,19 +447,14 @@ function editProduct(p, nextSort = 0) {
   const renderBannerEdit = () => {
     const b = draft.banner_image;
     const picker = `<input type="file" accept="image/*" class="banner-input" hidden>`;
-    const head = `<b>轮播大图</b><p class="hint" style="margin:2px 0 10px">文字会用上面的产品名和介绍，照片占右边 40%，从照片左边开始显示，放不下的部分从右边裁掉。所以面包最好靠照片左边或中间。建议同时主推 2 个，有货才会显示。</p>`;
+    const head = `<b>轮播大图</b><p class="hint" style="margin:2px 0 10px">文字会用上面的产品名和介绍，图片在文字右边（手机上在文字上面）。最好用去掉背景的透明 PNG 抠图，会整块显示在米色椭圆上；普通照片会裁成圆角的 4:3 大图。建议同时主推 2 个，有货才会显示。</p>`;
     if (!b) {
       bBox.innerHTML = `${head}<label class="img-drop"><span>${bannerUploading ? "上传中…" : `点这里上传轮播图<br><small>不传的话先用产品封面</small>`}</span>${bannerUploading ? "" : picker}</label>`;
     } else {
       const src = h(b.url);
-      const mini = (cls) => `<div class="pv-banner ${cls}"><img src="${src}" alt=""><div class="t"><i></i><i></i><i class="btn-i"></i></div></div>`;
       bBox.innerHTML = `${head}
         <div class="focus-stage"><div class="focus-inner"><img src="${src}" alt="" draggable="false"><span class="focus-dot"></span></div></div>
-        <p class="hint" style="text-align:center;margin:6px 0 10px">点照片上面包的位置（可以拖动，轮播图只用上下位置），下面是顾客看到的效果</p>
-        <div class="banner-previews">
-          <div><span>手机</span>${mini("phone")}</div>
-          <div><span>电脑</span>${mini("wide")}</div>
-        </div>
+        <p class="hint" style="text-align:center;margin:6px 0 10px">普通照片：点照片上面包的位置（可以拖动），裁切时会尽量保留这里。透明抠图会整张显示，不用设位置</p>
         <div class="focus-actions">
           <label class="btn small secondary">${bannerUploading ? "上传中…" : "换一张"}${bannerUploading ? "" : picker}</label>
           <button type="button" class="btn small ghost" data-b="center">居中</button>
@@ -470,7 +465,6 @@ function editProduct(p, nextSort = 0) {
         const dot = $(".focus-dot", bBox);
         dot.style.left = b.x + "%";
         dot.style.top = b.y + "%";
-        $$(".pv-banner img", bBox).forEach((im) => { im.style.objectPosition = `0% ${b.y}%`; });
       };
       const setFrom = (e) => {
         const r = $("img", inner).getBoundingClientRect();
