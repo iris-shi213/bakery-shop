@@ -272,6 +272,8 @@ function detect() {
 }
 
 let lang = detect();
+// Mark the page language right away too (not only when 中/EN is tapped): CSS uses it for fonts and sizes
+document.documentElement.lang = lang === "en" ? "en" : "zh-CN";
 
 export function getLang() { return lang; }
 

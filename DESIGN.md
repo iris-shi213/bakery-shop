@@ -28,7 +28,7 @@ The customer page follows the "Bakery Order Web v2" design: white page, dark-bro
 | Variable | Font | Used for |
 |---|---|---|
 | `--head` | Instrument Serif for English letters and numbers, Noto Sans SC 900 for Chinese | Shop name, hero title, menu title, product names, detail title, drawer titles |
-| `--en` | Instrument Serif | Prices (and the English part of `--head`) |
+| `--en` | Instrument Serif on the English page, Noto Sans SC on the Chinese page (Chinese prices are smaller: card 18px, total 22px, order list 16px) | Prices (and the English part of `--head`) |
 | `--font` | Bricolage Grotesque (+ Noto Sans SC for Chinese) | Body text, buttons |
 | `--hand` | Caveat / Long Cang | Handwritten item count in the cart |
 | `--mono` | Space Mono | Receipt ticket |
