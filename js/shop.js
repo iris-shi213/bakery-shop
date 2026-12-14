@@ -59,7 +59,7 @@ function measureCutout(url) {
           if (d[(y * w + x) * 4 + 3] > 24) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
         }
         if (x1 < 0) return resolve(null);
-        resolve({ cx: (x0 + x1 + 1) / 2 / w, cy: (y0 + y1 + 1) / 2 / hh, iw: im.naturalWidth, ih: im.naturalHeight });
+        resolve({ cx: (x0 + x1 + 1) / 2 / w, cy: (y0 + y1 + 1) / 2 / hh, bw: (x1 - x0 + 1) / w, bh: (y1 - y0 + 1) / hh, iw: im.naturalWidth, ih: im.naturalHeight });
       } catch { resolve(null); } // picture host doesn't allow reading pixels: leave it as it is
     };
     im.onerror = () => resolve(null);
@@ -67,6 +67,7 @@ function measureCutout(url) {
   }));
   return cutoutBox.get(url);
 }
+const SHAPE_SCALE = 1.12; // cream oval / blob size as a share of the bread's size (a thin edge shows around the bread)
 function centerCutouts(root) {
   root.querySelectorAll("img.cut").forEach(async (img) => {
     const m = await measureCutout(img.src);
@@ -75,6 +76,13 @@ function centerCutouts(root) {
     const k = Math.min(W / m.iw, H / m.ih); // object-fit: contain
     img.style.setProperty("--dx", (-(m.cx - 0.5) * m.iw * k / W * 100).toFixed(2) + "%");
     img.style.setProperty("--dy", (-(m.cy - 0.5) * m.ih * k / H * 100).toFixed(2) + "%");
+    // Cream shape behind it, sized from the bread so it shows as a thin edge around it
+    const box = img.parentElement;
+    if (box && box.offsetWidth && box.offsetHeight) {
+      // capped so a wide bread's shape doesn't run past the picture area (the hero slide would cut it off)
+      box.style.setProperty("--ow", Math.min(m.bw * m.iw * k / box.offsetWidth * 100 * SHAPE_SCALE, 96).toFixed(2) + "%");
+      box.style.setProperty("--oh", Math.min(m.bh * m.ih * k / box.offsetHeight * 100 * SHAPE_SCALE, 100).toFixed(2) + "%");
+    }
   });
 }
 

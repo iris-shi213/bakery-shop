@@ -180,7 +180,13 @@ img.cut { max-width: none; }
 .hero-cta:hover { background: var(--gold); }
 .hero-meta { font-size: 15px; font-weight: 600; white-space: nowrap; }
 .hero-art { position: relative; width: 100%; aspect-ratio: 4 / 3; min-width: 0; }
-.hero-art .oval { position: absolute; inset: 4% 0 0 4%; border-radius: 50%; background: var(--cream); }
+/* Oval is centered where the bread is (52%, 52%) and sized from the bread by centerCutouts() in js/shop.js
+   (--ow / --oh), so it is just a little bigger than the bread. The defaults are used until that runs. */
+.hero-art .oval {
+  position: absolute; border-radius: 50%; background: var(--cream);
+  width: var(--ow, 74%); height: var(--oh, 74%);
+  left: calc(52% - var(--ow, 74%) / 2); top: calc(52% - var(--oh, 74%) / 2);
+}
 /* The bread is drawn a little larger than its box, centered on the oval; the slide's padding
    leaves room above and below so the scrolling track doesn't clip it */
 .hero-art img.cut {
@@ -227,7 +233,12 @@ img.cut { max-width: none; }
 .card { cursor: pointer; display: flex; flex-direction: column; gap: 14px; min-width: 0; outline: none; }
 .card:focus-visible .art { outline: 2px solid var(--gold); outline-offset: 4px; border-radius: 20px; }
 .art { position: relative; aspect-ratio: 4 / 3; }
-.art .blob { position: absolute; left: 0; top: 2%; width: 100%; height: 98%; overflow: visible; }
+/* Blob is centered where the bread is and sized from it like the hero oval (--ow / --oh) */
+.art .blob {
+  position: absolute; overflow: visible;
+  width: var(--ow, 80%); height: var(--oh, 80%);
+  left: calc(50% - var(--ow, 80%) / 2); top: calc(51.5% - var(--oh, 80%) / 2);
+}
 .art .blob path { fill: var(--cream); }
 .art img.cut {
   position: absolute; left: -4%; top: -2%; width: 108%; height: 107%; object-fit: contain;
