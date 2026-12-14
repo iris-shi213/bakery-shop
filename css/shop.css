@@ -67,6 +67,8 @@ body { padding-bottom: 0; background: #fff; font-size: 15px; }
 .stepper button { width: 30px; height: 32px; color: var(--ink); font-weight: 700; }
 .stepper span { font-weight: 800; }
 .toast { background: var(--ink); border-radius: 22px; padding: 11px 18px; font-weight: 600; bottom: 100px; }
+/* style.css caps every img at max-width: 100%; cut-outs are drawn wider than their box on purpose */
+img.cut { max-width: none; }
 .score-ic { width: 13px; height: 13px; flex: none; color: var(--gold); }
 .score-band { display: block; height: 14px; }
 .score-band path { stroke: var(--gold); }
@@ -151,7 +153,8 @@ body { padding-bottom: 0; background: #fff; font-size: 15px; }
 .hero-slide {
   flex: 0 0 100%; min-width: 0; scroll-snap-align: start; cursor: pointer;
   display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 32px; align-items: center;
-  padding: 8px 2px;
+  padding: 8px 6px;
+  overflow-x: clip; /* keeps letters that lean out (e.g. Instrument Serif's "J") from peeking into the next slide */
 }
 .hero-copy { display: flex; flex-direction: column; gap: 20px; max-width: 480px; position: relative; z-index: 1; }
 .hero-kicker { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
@@ -177,12 +180,20 @@ body { padding-bottom: 0; background: #fff; font-size: 15px; }
 .hero-cta:hover { background: var(--gold); }
 .hero-meta { font-size: 15px; font-weight: 600; white-space: nowrap; }
 .hero-art { position: relative; width: 100%; aspect-ratio: 4 / 3; min-width: 0; }
-.hero-art .oval { position: absolute; inset: 4% 0 0 4%; border-radius: 50%; background: var(--cream); }
-.hero-art img.cut {
-  position: absolute; left: -4%; top: -6%; width: 108%; height: 112%; object-fit: contain;
-  transform: rotate(-4deg); transition: transform .5s var(--ease);
+/* Oval is centered where the bread is (52%, 52%) and sized from the bread by centerCutouts() in js/shop.js
+   (--ow / --oh), so it is just a little bigger than the bread. The defaults are used until that runs. */
+.hero-art .oval {
+  position: absolute; border-radius: 50%; background: var(--cream);
+  width: var(--ow, 74%); height: var(--oh, 74%);
+  left: calc(52% - var(--ow, 74%) / 2); top: calc(52% - var(--oh, 74%) / 2);
 }
-.hero-slide:hover .hero-art img.cut { transform: rotate(2deg) scale(1.03); }
+/* The bread is drawn a little larger than its box, centered on the oval; the slide's padding
+   leaves room above and below so the scrolling track doesn't clip it */
+.hero-art img.cut {
+  position: absolute; left: -1%; top: -3%; width: 106%; height: 110%; object-fit: contain; /* centered on the oval (52%, 52%) */
+  transform: translate(var(--dx, 0), var(--dy, 0)) rotate(-4deg); transition: transform .5s var(--ease);
+}
+.hero-slide:hover .hero-art img.cut { transform: translate(var(--dx, 0), var(--dy, 0)) rotate(2deg) scale(1.03); }
 .hero-art.is-photo { border-radius: 28px; overflow: hidden; background: var(--cream); }
 .hero-art img.photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .hero-dots { display: flex; gap: 8px; justify-content: center; }
@@ -194,7 +205,8 @@ body { padding-bottom: 0; background: #fff; font-size: 15px; }
 .hero-dots button::after { content: ""; position: absolute; inset: -10px -4px; }
 @media (max-width: 719px) {
   .hero-slide { gap: 8px; }
-  .hero-art { order: -1; width: 86%; margin: 0 auto; }
+  .hero-slide { padding: 20px 6px 4px; }
+  .hero-art { order: -1; width: 92%; margin: 0 auto 8px; }
   .hero-copy { gap: 14px; }
   .hero-desc { font-size: 15px; -webkit-line-clamp: 3; }
   .hero-cta { height: 52px; padding: 0 24px; }
@@ -221,13 +233,18 @@ body { padding-bottom: 0; background: #fff; font-size: 15px; }
 .card { cursor: pointer; display: flex; flex-direction: column; gap: 14px; min-width: 0; outline: none; }
 .card:focus-visible .art { outline: 2px solid var(--gold); outline-offset: 4px; border-radius: 20px; }
 .art { position: relative; aspect-ratio: 4 / 3; }
-.art .blob { position: absolute; left: 0; top: 2%; width: 100%; height: 98%; overflow: visible; }
+/* Blob is centered where the bread is and sized from it like the hero oval (--ow / --oh) */
+.art .blob {
+  position: absolute; overflow: visible;
+  width: var(--ow, 80%); height: var(--oh, 80%);
+  left: calc(50% - var(--ow, 80%) / 2); top: calc(51.5% - var(--oh, 80%) / 2);
+}
 .art .blob path { fill: var(--cream); }
 .art img.cut {
   position: absolute; left: -4%; top: -2%; width: 108%; height: 107%; object-fit: contain;
-  transform: rotate(-3deg); transition: transform .45s var(--ease);
+  transform: translate(var(--dx, 0), var(--dy, 0)) rotate(-3deg); transition: transform .45s var(--ease);
 }
-.card:hover .art img.cut { transform: rotate(3deg) scale(1.06); }
+.card:hover .art img.cut { transform: translate(var(--dx, 0), var(--dy, 0)) rotate(3deg) scale(1.06); }
 .art-photo { position: absolute; inset: 0; border-radius: 20px; overflow: hidden; background: var(--cream); }
 .art-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .45s var(--ease); }
 .card:hover .art-photo img { transform: scale(1.04); }
@@ -316,7 +333,7 @@ body:has(.cart-bar:not(.hidden)) .site-foot { padding-bottom: 88px; }
   display: grid; place-items: center;
 }
 .detail-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.detail-pic img.cut { inset: 4%; width: 92%; height: 92%; object-fit: contain; transform: rotate(-4deg); }
+.detail-pic img.cut { inset: 4%; width: 92%; height: 92%; object-fit: contain; transform: translate(var(--dx, 0), var(--dy, 0)) rotate(-4deg); }
 .detail-pic .placeholder-bread { width: 120px; height: 120px; }
 .gallery {
   position: absolute; inset: 0; display: flex; overflow-x: auto; scroll-snap-type: x mandatory;
@@ -508,3 +525,24 @@ body:has(.cart-bar:not(.hidden)) .site-foot { padding-bottom: 88px; }
 .care-img img { width: 100%; display: block; -webkit-touch-callout: default; user-select: auto; }
 .care-btns { display: flex; gap: 10px; margin-top: 14px; }
 .care-btns .btn { flex: 1; text-decoration: none; }
+
+/* Desktop hero: give the picture the wider column */
+@media (min-width: 720px) {
+  .hero-slide { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); padding: 32px 6px 16px; }
+}
+
+/* English page: headings, product names and prices (Instrument Serif) are 4px smaller */
+html[lang="en"] .brand { font-size: 18px; }
+html[lang="en"] .hero h1 { font-size: calc(clamp(40px, 6vw, 76px) - 4px); }
+html[lang="en"] .menu-head h2 { font-size: 28px; }
+html[lang="en"] .card h3 { font-size: 18px; }
+html[lang="en"] .card .price { font-size: 24px; }
+html[lang="en"] .detail-title { font-size: 26px; }
+html[lang="en"] .dr-head h2 { font-size: 22px; }
+html[lang="en"] .od-head h2 { font-size: 26px; }
+html[lang="en"] .total-row .price { font-size: 26px; }
+html[lang="en"] .order-row .price { font-size: 15px; }
+@media (max-width: 719px) {
+  html[lang="en"] .brand { font-size: 14px; }
+  html[lang="en"] .detail-title { font-size: 22px; }
+}
