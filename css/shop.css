@@ -534,6 +534,11 @@ body:has(.cart-bar:not(.hidden)) .site-foot { padding-bottom: 88px; }
 /* Chinese page: no Instrument Serif. Numbers and letters in headings, names and prices use the Chinese font */
 html:not([lang="en"]) { --en: "Noto Sans SC"; }
 html:not([lang="en"]) .price { font-weight: 700; }
+/* Noto Sans SC bold looks much bigger than Instrument Serif at the same size, so keep prices below the product name */
+html:not([lang="en"]) .card .price { font-size: 18px; }
+html:not([lang="en"]) .card .price s { font-size: 13px; }
+html:not([lang="en"]) .total-row .price { font-size: 22px; }
+html:not([lang="en"]) .order-row .price { font-size: 16px; }
 
 /* English page: headings, product names and prices (Instrument Serif) are 4px smaller */
 html[lang="en"] .brand { font-size: 18px; }
