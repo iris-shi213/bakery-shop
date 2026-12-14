@@ -28,14 +28,17 @@
   --pad: clamp(16px, 4vw, 32px);
   --ease: cubic-bezier(.2, .8, .2, 1);
   --font: "Bricolage Grotesque", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
-  --head: "Noto Sans SC", "Bricolage Grotesque", -apple-system, "PingFang SC", sans-serif;
+  /* English letters and numbers use Instrument Serif (one weight, never fake-bolded: font-synthesis is off
+     in style.css); Chinese characters aren't in it, so they fall back to Noto Sans SC */
+  --en: "Instrument Serif";
+  --head: var(--en), "Noto Sans SC", -apple-system, "PingFang SC", sans-serif;
   --hand: "Caveat", "Long Cang", cursive;
   --mono: "Space Mono", ui-monospace, Menlo, monospace;
   --serif: var(--head);
 }
 body { padding-bottom: 0; background: #fff; font-size: 15px; }
 .serif { font-family: var(--head); font-weight: 900; }
-.price { font-family: var(--font); font-weight: 800; color: var(--ink); letter-spacing: -.01em; }
+.price { font-family: var(--en), var(--font); font-weight: 400; color: var(--ink); }
 .price s { font-weight: 400; }
 
 /* ---------- Shared controls (shop only) ---------- */
@@ -89,7 +92,7 @@ body { padding-bottom: 0; background: #fff; font-size: 15px; }
 .brand-link { display: flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; min-width: 0; }
 .logo { width: 32px; height: 32px; border-radius: 8px; flex: none; }
 .brand {
-  font-family: var(--head); font-weight: 900; font-size: 22px; letter-spacing: -.02em;
+  font-family: var(--head); font-weight: 900; font-size: 22px;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .nav { display: flex; align-items: center; gap: 28px; flex: none; }
@@ -160,7 +163,7 @@ body { padding-bottom: 0; background: #fff; font-size: 15px; }
 .hero-label { font-size: 13px; font-weight: 700; letter-spacing: .06em; }
 .hero h1 {
   margin: 0; font-family: var(--head); font-weight: 900; font-size: clamp(40px, 6vw, 76px);
-  line-height: 1.05; letter-spacing: -.03em; text-wrap: balance;
+  line-height: 1.05; letter-spacing: -.01em; text-wrap: balance;
 }
 .hero-desc {
   margin: 0; font-size: 17px; line-height: 1.6; text-wrap: pretty; white-space: pre-line;
@@ -200,7 +203,7 @@ body { padding-bottom: 0; background: #fff; font-size: 15px; }
 /* ---------- Menu ---------- */
 .menu { display: flex; flex-direction: column; gap: 24px; scroll-margin-top: 90px; }
 .menu-head { border-bottom: 1px solid var(--line); }
-.menu-head h2 { margin: 0 0 14px; font-family: var(--head); font-weight: 900; font-size: 32px; letter-spacing: -.02em; }
+.menu-head h2 { margin: 0 0 14px; font-family: var(--head); font-weight: 900; font-size: 32px; }
 .menu-head sup { font-family: var(--font); font-size: 13px; font-weight: 700; color: var(--gold); margin-left: 4px; vertical-align: 16px; }
 .intro { margin: -8px 0 0; font-size: 16px; line-height: 1.6; white-space: pre-line; max-width: 720px; }
 .intro:empty { display: none; }
@@ -235,8 +238,8 @@ body { padding-bottom: 0; background: #fff; font-size: 15px; }
 .card-info { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .card-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .name-line { display: flex; align-items: baseline; gap: 4px 14px; flex-wrap: wrap; }
-.card h3 { margin: 0; font-family: var(--font); font-size: 20px; font-weight: 700; line-height: 1.25; }
-.card .price { font-size: 24px; white-space: nowrap; }
+.card h3 { margin: 0; font-family: var(--head); font-size: 22px; font-weight: 700; line-height: 1.25; }
+.card .price { font-size: 28px; white-space: nowrap; }
 .card .price s { font-size: 15px; color: var(--muted); }
 .from { font-size: 13px; font-weight: 600; color: var(--muted); }
 .meta { font-size: 14px; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
@@ -335,7 +338,7 @@ body:has(.cart-bar:not(.hidden)) .site-foot { padding-bottom: 88px; }
 @media (hover: hover) and (pointer: fine) { .gal-nav { display: grid; place-items: center; } }
 .pd-info { min-width: 0; }
 .pd-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
-.detail-title { margin: 0; font-family: var(--head); font-weight: 900; font-size: 30px; line-height: 1.2; letter-spacing: -.02em; }
+.detail-title { margin: 0; font-family: var(--head); font-weight: 900; font-size: 30px; line-height: 1.2; }
 .detail-tags { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0 0; }
 .pd-facts { margin: 10px 0 0; font-size: 13px; font-weight: 600; color: var(--muted); }
 .pd-facts b { color: var(--ink); font-weight: 700; }
@@ -376,7 +379,7 @@ body:has(.cart-bar:not(.hidden)) .site-foot { padding-bottom: 88px; }
   padding: 18px 28px 16px; border-bottom: 1px solid var(--line);
 }
 .dr-title { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
-.dr-head h2 { margin: 0; font-family: var(--head); font-weight: 900; font-size: 26px; letter-spacing: -.02em; }
+.dr-head h2 { margin: 0; font-family: var(--head); font-weight: 900; font-size: 26px; }
 .hand { font-family: var(--hand); font-size: 24px; color: var(--gold); transform: rotate(-4deg); white-space: nowrap; display: inline-block; }
 .dr-body { flex: 1; overflow: auto; padding: 8px 28px 24px; -webkit-overflow-scrolling: touch; }
 .dr-foot { flex: none; padding: 14px 28px calc(18px + env(safe-area-inset-bottom)); border-top: 2px solid var(--ink); }
@@ -489,7 +492,7 @@ body:has(.cart-bar:not(.hidden)) .site-foot { padding-bottom: 88px; }
 .manage-btns { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
 .back-btn { border: 0; background: none; color: var(--ink); font-size: 16px; font-weight: 700; padding: 8px 0; min-height: 44px; }
 .od-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 12px; }
-.od-head h2 { font-size: 30px; margin: 0; letter-spacing: -.02em; }
+.od-head h2 { font-size: 30px; margin: 0; }
 
 /* Care instructions popup */
 .care-modal {
