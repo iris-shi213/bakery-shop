@@ -218,7 +218,7 @@ img.cut { max-width: none; }
 .tray { position: absolute; left: 5%; bottom: 4%; width: 90%; height: auto; pointer-events: none; }
 /* The bread sits on the tray: bottom-aligned in a fixed box so any cut-out shape fits */
 .bread {
-  position: absolute; left: 11%; width: 78%; bottom: 12%; height: 80%; padding: 0; border: none; background: none;
+  position: absolute; left: 3%; width: 94%; bottom: 10%; height: 88%; padding: 0; border: none; background: none;
   cursor: pointer; transition: transform .35s cubic-bezier(.3, 1.5, .5, 1); transform-origin: 50% 90%;
 }
 .bread img {
@@ -236,14 +236,15 @@ img.cut { max-width: none; }
 .row:hover .row-photo img { transform: scale(1.03); }
 .row-photo .placeholder-bread { width: 72px; height: 72px; color: var(--gold); }
 .row-info { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.row-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.row-head h3 { margin: 0; min-width: 0; }
+/* name wraps on its own line(s); the price always stays on the right */
+.row-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.row-head h3 { margin: 0; min-width: 0; flex: 1; }
 .row-name {
   border: 0; background: none; padding: 0; text-align: left; color: var(--ink); cursor: pointer;
   font-family: var(--head); font-weight: 700; font-size: 26px; line-height: 1.2;
 }
 .row-name:hover { color: var(--gold); }
-.row-head .price { font-size: 26px; white-space: nowrap; }
+.row-head .price { flex: none; font-size: 26px; line-height: 1.2; white-space: nowrap; }
 .row-head .price s { font-size: 16px; }
 .from { font-family: var(--font); font-size: 14px; font-weight: 600; }
 .sale-tag { align-self: flex-start; }

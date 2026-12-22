@@ -42,6 +42,7 @@ Google Fonts load in `index.html` (Instrument Serif, DM Sans, Noto Serif SC, Not
 | Cover bread | `.cv-art` | 300–720px wide |
 | Header height | `.hdr` | 72px (60px on phones) |
 | Menu row | `.row` | picture : text = 1.05 : 1, radius 28px; one column under 640px |
+| Bread on the tray | `.bread` | box 94% wide × 88% tall of the tray area, bottom-aligned |
 | Product name / price in a row | `.row-name`, `.row-head .price` | 26px (22px on phones) |
 | Bag column | `.layout` | 380px wide; moves under the menu below 900px |
 | Paper bag | `.bag` | 96 × 114px |
