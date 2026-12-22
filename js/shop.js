@@ -86,42 +86,12 @@ function centerCutouts(root) {
   });
 }
 
-// Gold "score lines" (like the cuts on a loaf) used as a small icon and as a divider band
-const SCORE_ICON = `<svg class="score-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M4 17l5-10M11 17l5-10M18 17l3-6"/></svg>`;
+// Gold "score lines" (like the cuts on a loaf) used as a divider band in the product detail
 let scoreSeq = 0;
 const scoreBand = (cls = "") => {
   const id = "sc" + (++scoreSeq);
   return `<svg class="score-band ${cls}" width="100%" aria-hidden="true"><defs><pattern id="${id}" width="18" height="10" patternUnits="userSpaceOnUse"><path d="M5 9L12 1" stroke-width="2.5" stroke-linecap="round"/></pattern></defs><rect width="100%" height="100%" fill="url(#${id})"/></svg>`;
 };
-
-// Soft hand-drawn blob behind each menu cut-out (same shapes as the design file)
-function blobPath(seed, n) {
-  let s = seed;
-  const rnd = () => (s = (s * 9301 + 49297) % 233280) / 233280;
-  const pts = [];
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2, r = 0.36 + rnd() * 0.14;
-    pts.push([50 + Math.cos(a) * r * 100, 52 + Math.sin(a) * r * 100]);
-  }
-  const P = (k) => pts[(k + n) % n];
-  let d = "M" + pts[0].map((v) => v.toFixed(1)).join(" ");
-  for (let i = 0; i < n; i++) {
-    const p0 = P(i - 1), p1 = P(i), p2 = P(i + 1), p3 = P(i + 2);
-    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
-    const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
-    d += "C" + [c1, c2, p2].map((q) => q[0].toFixed(1) + " " + q[1].toFixed(1)).join(" ");
-  }
-  return d + "Z";
-}
-const BLOBS = [blobPath(7, 9), blobPath(23, 10), blobPath(41, 9), blobPath(88, 11)];
-
-// Menu card picture: blob + cut-out, a rounded photo, or the bread outline when there's no picture
-function artHtml(p, i) {
-  const im = productImages(p)[0];
-  if (im && !isCutout(im.url)) return `<div class="art-photo">${imgTag(im)}</div>`;
-  const blob = `<svg class="blob" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${BLOBS[i % BLOBS.length]}"/></svg>`;
-  return blob + (im ? imgTag(im) : `<div class="art-empty">${BREAD_SVG}</div>`);
-}
 
 // Cover photo (first image) for thumbnails
 const picHtml = (p) => {
@@ -231,9 +201,16 @@ function toggleLang() {
   renderAll();
 }
 
-// ---------- 菜单 ----------
+const reduceMotion = () => window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+const shopName = () => pick(settings, "shop_name") || t("shopFallback");
+const breadsN = (n) => (n === 1 && getLang() === "en" ? t("breadsOne") : t("breadsN", { n }));
+const sel = (attr, val) => `[${attr}="${window.CSS && CSS.escape ? CSS.escape(String(val)) : String(val)}"]`;
+const TRASH_SVG = `<svg class="trash" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>`;
+const BAG_SVG = `<svg aria-hidden="true" width="30" height="30" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h4l3 14h14l3-10H9"/><circle cx="12" cy="25" r="2" fill="currentColor"/><circle cx="22" cy="25" r="2" fill="currentColor"/><circle cx="25" cy="18" r="6" fill="currentColor" stroke="none"/><path class="plus-mark" d="M25 15v6M22 18h6" stroke-width="2"/></svg>`;
+
+// ---------- 顶部 ----------
 function renderHeader() {
-  const name = pick(settings, "shop_name") || t("shopFallback");
+  const name = shopName();
   $("#shopName").textContent = name;
   $("#footName").textContent = name;
   document.title = name;
@@ -242,18 +219,76 @@ function renderHeader() {
   const notice = pick(settings, "notice");
   n.textContent = notice;
   n.classList.toggle("hidden", !notice);
-  const np = $("#nextPickup");
-  const next = pickupDates.find((d) => remainingFor(d) > 0);
-  np.textContent = next ? t("nextPickup", { date: formatDateL(next.date) }) : "";
-  np.classList.toggle("hidden", !next);
   const area = pick(settings, "pickup_area");
-  const ac = $("#areaChip");
-  ac.innerHTML = area ? `${PIN_SVG}<span>${h(t("pickupAreaChip", { area }))}</span>` : "";
-  ac.title = area ? t("addrAfterOrder") : "";
-  ac.classList.toggle("hidden", !area);
+  const loc = $("#hdrLoc");
+  loc.innerHTML = area ? `${PIN_SVG}<span>${h(area)}</span>` : "";
+  loc.title = area ? t("addrAfterOrder") : "";
+  loc.classList.toggle("hidden", !area);
   $("#footArea").innerHTML = area ? `${PIN_SVG}<span>${h(t("pickupAreaChip", { area }))}</span>` : "";
 }
 
+// ---------- 封面：店名在面包后面，一行字在后面循环滚动 ----------
+// 面包图：后台勾了「主推」的产品的透明底图（轮播图优先），没有就用第一个有透明底图的产品
+function coverImage() {
+  const live = products.filter((p) => (p.variants || []).some(available));
+  for (const p of [...live.filter((x) => x.featured), ...live]) {
+    for (const im of [bannerImage(p), productImages(p)[0]]) if (im && isCutout(im.url)) return im.url;
+  }
+  return "";
+}
+function renderCover() {
+  const title = (settings.shop_name_en || "").trim() || shopName();
+  $("#cvTitle").textContent = title;
+  $("#cover").setAttribute("aria-label", title);
+  const m = t("coverMarquee");
+  $("#cvMarqSr").textContent = m;
+  const unit = `<span>${m.split("·").map((x) => h(x.trim())).join("<i>·</i>")}<i>·</i></span>`;
+  $("#cvTrack").innerHTML = unit.repeat(4);
+  const url = coverImage();
+  $("#cvArt").classList.toggle("hidden", !url);
+  const img = $("#cvBread");
+  if (url && img.getAttribute("src") !== url) img.src = url;
+}
+
+// 往下滚时，封面稍微上移、缩小、变淡；面包跟着放大一点、转一点
+let cvRaf = 0;
+function coverScroll() {
+  if (cvRaf) return;
+  cvRaf = requestAnimationFrame(() => {
+    cvRaf = 0;
+    const el = $("#coverIn");
+    if (!el || reduceMotion()) return;
+    const vh = window.innerHeight || 1;
+    const k = Math.min(1, window.scrollY / vh);
+    el.style.transform = `translateY(${(-k * 40).toFixed(1)}px) scale(${(1 - k * 0.06).toFixed(4)})`;
+    el.style.opacity = (1 - k * 0.55).toFixed(3);
+    el.style.setProperty("--cvk", Math.min(1, window.scrollY / (vh * 0.35)).toFixed(3));
+  });
+}
+
+// Order Now：平滑滚到商品区，白色的一层整个盖住封面
+let wRaf = 0;
+function goOrder() {
+  const paper = $("#paper");
+  const to = paper.getBoundingClientRect().top + window.scrollY + 28; // 跳过上面的圆角边
+  const from = window.scrollY, dist = Math.abs(to - from);
+  if (reduceMotion() || dist < 4) { window.scrollTo(0, to); return; }
+  const dur = Math.min(1200, Math.max(700, 400 + dist * 0.5));
+  const ease = (x) => (x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+  const t0 = performance.now();
+  cancelAnimationFrame(wRaf);
+  const stop = () => cancelAnimationFrame(wRaf);
+  window.addEventListener("wheel", stop, { once: true, passive: true });
+  window.addEventListener("touchstart", stop, { once: true, passive: true });
+  const step = (now) => {
+    const k = Math.min(1, (now - t0) / dur);
+    window.scrollTo(0, from + (to - from) * ease(k));
+    if (k < 1) wRaf = requestAnimationFrame(step);
+  };
+  wRaf = requestAnimationFrame(step);
+}
+
+// ---------- 菜单：一行一个面包，透明底图放在木托盘上 ----------
 // "还剩 n 份" / "现做，不限量" for a product (all its in-stock options together)
 function stockInfo(vs) {
   const totalLeft = vs.every((v) => v.stock != null) ? vs.reduce((s, v) => s + v.stock, 0) : null;
@@ -262,132 +297,18 @@ function stockInfo(vs) {
   return { text: t("left", { n: totalLeft }), low: false };
 }
 
-function renderGrid() {
-  const grid = $("#grid");
-  const list = products.filter((p) => (p.variants || []).some(available));
-  $("#empty").classList.toggle("hidden", list.length > 0);
-  $("#count").textContent = list.length || "";
-  grid.innerHTML = list.map((p, i) => {
-    const vs = p.variants.filter(available).sort((a, b) => unitPrice(a) - unitPrice(b));
-    const cheapest = vs[0];
-    const anySale = vs.some((v) => v.sale_price != null && Number(v.sale_price) < Number(v.price));
-    const st = stockInfo(vs);
-    return `
-      <div class="card" role="button" tabindex="0" data-id="${h(p.id)}">
-        <div class="art">${artHtml(p, i)}
-          ${anySale ? `<span class="tag red sale-tag">${h(t("sale"))}</span>` : ""}
-        </div>
-        <div class="card-info">
-          <div class="card-text">
-            <div class="name-line">
-              <h3>${h(pick(p, "name"))}</h3>
-              <span class="price">${priceHtml(cheapest)}${vs.length > 1 ? `<span class="from">${h(t("from"))}</span>` : ""}</span>
-            </div>
-            <span class="meta${st.low ? " low" : ""}">${SCORE_ICON}${h(st.text)}</span>
-          </div>
-          <span class="qty-slot" data-ctl="${h(p.id)}">${controlHtml(p)}</span>
-        </div>
-      </div>`;
-  }).join("");
-  grid.querySelectorAll(".card").forEach((el) => {
-    el.addEventListener("click", () => openProduct(el.dataset.id));
-    el.addEventListener("keydown", (e) => {
-      if ((e.key === "Enter" || e.key === " ") && e.target === el) { e.preventDefault(); openProduct(el.dataset.id); }
-    });
-  });
-  grid.querySelectorAll("[data-ctl]").forEach((slot) => {
-    slot.addEventListener("click", (e) => {
-      e.stopPropagation();
-      const b = e.target.closest("button");
-      if (b) onControl(slot.dataset.ctl, b.dataset.act);
-    });
-    slot.addEventListener("keydown", (e) => e.stopPropagation());
-  });
+function rowArt(p, label) {
+  const im = productImages(p)[0];
+  if (im && isCutout(im.url)) {
+    return `<div class="tray-area">
+      <div class="tray-shadow" aria-hidden="true"></div>
+      <img class="tray" src="images/tray.webp" alt="" draggable="false">
+      <button class="bread" type="button" data-open data-fly aria-label="${h(label)}"><img src="${h(im.url)}" alt="" draggable="false" loading="lazy"></button>
+    </div>`;
+  }
+  // 普通照片（JPEG）放不上托盘，就用圆角照片
+  return `<button class="row-photo" type="button" data-open data-fly aria-label="${h(label)}">${im ? imgTag(im) : BREAD_SVG}</button>`;
 }
-
-// ---------- 顶部轮播大图：后台勾了「主推」、有货的产品 ----------
-// 图片用后台单独上传的轮播图；没传就先用产品封面
-// 每 3 秒自动换一张；手指滑动、鼠标悬停或刚点过圆点时先不自动换
-const BANNER_MS = 3000;
-let bannerTimer = null;
-
-function renderBanner() {
-  clearInterval(bannerTimer);
-  const box = $("#banner");
-  const list = products.filter((p) => p.featured && (p.variants || []).some(available) && (bannerImage(p) || productImages(p)[0]));
-  box.classList.toggle("hidden", !list.length);
-  if (!list.length) { box.innerHTML = ""; return; }
-  // The hero already shows the next pickup date, so the small chip under the menu title isn't needed
-  $("#nextPickup").classList.add("hidden");
-  const next = pickupDates.find((d) => remainingFor(d) > 0);
-  box.setAttribute("aria-roledescription", "carousel");
-  box.setAttribute("aria-label", t("bannerLabel"));
-  box.innerHTML = `
-    <div class="hero-track">
-      ${list.map((p, i) => {
-        const im = bannerImage(p) || productImages(p)[0];
-        const desc = pick(p, "description");
-        const vs = p.variants.filter(available).sort((a, b) => unitPrice(a) - unitPrice(b));
-        const art = isCutout(im.url)
-          ? `<div class="oval"></div><img class="cut" src="${h(im.url)}" alt=""${i ? ` loading="lazy"` : ""}>`
-          : `<img class="photo" src="${h(im.url)}" alt="" style="object-position:50% ${im.y}%"${i ? ` loading="lazy"` : ""}>`;
-        return `<div class="hero-slide" data-id="${h(p.id)}" role="group" aria-roledescription="slide" aria-label="${h(t("slideN", { n: i + 1 }))}">
-          <div class="hero-copy">
-            <div class="hero-kicker">
-              ${next ? `<span class="pill">${SCORE_ICON}${h(t("nextPickup", { date: formatDateL(next.date) }))}</span>` : ""}
-              <span class="hero-label">${h(t("bannerLabel"))}</span>
-            </div>
-            <h1>${h(pick(p, "name"))}</h1>
-            ${desc ? `<p class="hero-desc">${h(desc)}</p>` : ""}
-            <div class="hero-buy">
-              <button class="hero-cta" type="button">${h(t("bannerCta"))} · ${money(unitPrice(vs[0]))}${vs.length > 1 ? h(t("from")) : ""}</button>
-              <span class="hero-meta">${h(stockInfo(vs).text)}</span>
-            </div>
-          </div>
-          <div class="hero-art${isCutout(im.url) ? "" : " is-photo"}">${art}</div>
-        </div>`;
-      }).join("")}
-    </div>
-    ${list.length > 1 ? `<div class="hero-dots">${list.map((_, i) =>
-      `<button type="button" data-dot="${i}" aria-label="${h(t("slideN", { n: i + 1 }))}"${i ? "" : ` aria-current="true"`}></button>`).join("")}</div>` : ""}
-    ${scoreBand("divider")}`;
-
-  const track = box.querySelector(".hero-track");
-  track.querySelectorAll(".hero-slide").forEach((el) => el.addEventListener("click", () => openProduct(el.dataset.id)));
-  if (list.length < 2) return;
-
-  const n = list.length;
-  const cur = () => Math.round(track.scrollLeft / Math.max(track.clientWidth, 1));
-  const go = (i) => track.scrollTo({ left: ((i % n + n) % n) * track.clientWidth, behavior: "smooth" });
-  const dots = box.querySelectorAll("[data-dot]");
-  track.addEventListener("scroll", () => {
-    const c = cur();
-    dots.forEach((d, i) => d.toggleAttribute("aria-current", i === c));
-  }, { passive: true });
-
-  let holdUntil = 0;
-  const hold = () => { holdUntil = Date.now() + BANNER_MS; };
-  let hovering = false;
-  track.addEventListener("pointerdown", hold);
-  track.addEventListener("touchstart", hold, { passive: true });
-  track.addEventListener("wheel", hold, { passive: true });
-  box.addEventListener("mouseenter", () => { hovering = true; });
-  box.addEventListener("mouseleave", () => { hovering = false; });
-  dots.forEach((d) => d.addEventListener("click", () => { hold(); go(Number(d.dataset.dot)); }));
-
-  bannerTimer = setInterval(() => {
-    if (document.hidden || hovering || Date.now() < holdUntil || $(".sheet-backdrop")) return;
-    go(cur() + 1);
-  }, BANNER_MS);
-}
-
-// ---------- 卡片上的数量按钮（类似 DoorDash） ----------
-// 没加过：白色 +；加过：黑色「1×」；点「1×」展开成 − 数量 +，3 秒不动自动收起
-let expandedId = null;
-let collapseTimer = null;
-
-const SVG_PLUS = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>`;
-const SVG_MINUS = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14"/></svg>`;
 
 function productQty(p) {
   return (p.variants || []).reduce((s, v) => s + inCart(v.id), 0);
@@ -397,70 +318,120 @@ function singleVariant(p) {
   return vs.length === 1 ? vs[0] : null;
 }
 
-function controlHtml(p) {
-  const n = productQty(p);
-  if (!n) {
-    return `<button class="plus" type="button" data-act="add" aria-label="${h(t("addToCart"))}">${SVG_PLUS}</button>`;
-  }
+// 没装过：「装进纸袋 +」；装过：深色的 − 数量 +（只剩 1 个时减号变成垃圾桶）
+// 有多个规格的产品点按钮会打开详情，让客户先选规格
+function rowControls(p) {
+  const name = pick(p, "name");
   const v = singleVariant(p);
-  if (expandedId === p.id && v) {
+  const n = productQty(p);
+  if (v && n > 0) {
     const max = v.stock == null ? 99 : v.stock;
-    return `<span class="stepper-pill">
-      <button type="button" data-act="dec" aria-label="${h(t("minus"))}">${SVG_MINUS}</button>
+    return `<div class="step" role="group" aria-label="${h(name)}">
+      <button type="button" data-act="dec" aria-label="${h(t(n === 1 ? "removeItem" : "oneLess", { item: name }))}">${n === 1 ? TRASH_SVG : "−"}</button>
       <span class="n" aria-live="polite">${n}</span>
-      <button type="button" data-act="inc" aria-label="${h(t("plus"))}" ${n >= max ? "disabled" : ""}>${SVG_PLUS}</button>
-    </span>`;
+      <button type="button" data-act="inc" aria-label="${h(t("oneMore", { item: name }))}" ${n >= max ? "disabled" : ""}>+</button>
+    </div>`;
   }
-  return `<button class="qty-pill" type="button" data-act="expand" aria-label="${h(t("inCartN", { n }))}">${n}×</button>`;
+  return `<button class="add-btn" type="button" data-act="add">${h(t("addToCart"))}<span aria-hidden="true">+</span></button>`
+    + (n ? `<span class="in-bag">${h(t("inBagN", { n }))}</span>` : "");
+}
+
+function renderRows() {
+  const grid = $("#grid");
+  const list = products.filter((p) => (p.variants || []).some(available));
+  $("#empty").classList.toggle("hidden", list.length > 0);
+  grid.setAttribute("aria-label", t("menuLabel"));
+  grid.innerHTML = list.map((p) => {
+    const name = pick(p, "name");
+    const vs = p.variants.filter(available).sort((a, b) => unitPrice(a) - unitPrice(b));
+    const cheapest = vs[0];
+    const anySale = vs.some((v) => v.sale_price != null && Number(v.sale_price) < Number(v.price));
+    const st = stockInfo(vs);
+    const desc = pick(p, "description");
+    const label = `${name}, ${money(unitPrice(cheapest))}`;
+    return `<div class="row" data-id="${h(p.id)}">
+      ${rowArt(p, label)}
+      <div class="row-info">
+        <div class="row-head">
+          <h3><button class="row-name" type="button" data-open>${h(name)}</button></h3>
+          <span class="price">${priceHtml(cheapest)}${vs.length > 1 ? `<span class="from">${h(t("from"))}</span>` : ""}</span>
+        </div>
+        ${anySale ? `<span class="tag red sale-tag">${h(t("sale"))}</span>` : ""}
+        ${desc ? `<p class="row-desc">${h(desc)}</p>` : ""}
+        <div class="row-buy">
+          <span class="row-ctl" data-ctl="${h(p.id)}">${rowControls(p)}</span>
+          <span class="row-left${st.low ? " low" : ""}">${h(st.text)}</span>
+        </div>
+      </div>
+    </div>`;
+  }).join("");
+  grid.querySelectorAll("[data-open]").forEach((b) => b.addEventListener("click", () => openProduct(b.closest(".row").dataset.id)));
+  grid.querySelectorAll("[data-ctl]").forEach((slot) => slot.addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (b) onControl(slot.dataset.ctl, b.dataset.act);
+  }));
 }
 
 function updateControls() {
   document.querySelectorAll("[data-ctl]").forEach((slot) => {
-    const p = products.find((x) => x.id === slot.dataset.ctl);
-    if (p) slot.innerHTML = controlHtml(p);
+    const p = products.find((x) => String(x.id) === slot.dataset.ctl);
+    if (p) slot.innerHTML = rowControls(p);
   });
-}
-
-function armCollapse() {
-  clearTimeout(collapseTimer);
-  collapseTimer = setTimeout(() => { expandedId = null; updateControls(); }, 2600);
 }
 
 function changeQty(v, delta) {
   const max = v.stock == null ? 99 : v.stock;
   const line = cart.find((c) => c.variantId === v.id);
-  const next = Math.min(Math.max((line?.qty || 0) + delta, 0), max);
+  const before = line?.qty || 0;
+  const next = Math.min(Math.max(before + delta, 0), max);
   if (line) line.qty = next;
   else if (next > 0) cart.push({ variantId: v.id, qty: next });
   cart = cart.filter((c) => c.qty > 0);
   saveCart();
-  renderCartBar();
+  renderBag();
+  return next > before;
 }
 
 function onControl(id, act) {
-  const p = products.find((x) => x.id === id);
+  const p = products.find((x) => String(x.id) === id);
   if (!p) return;
   const v = singleVariant(p);
-  // 多规格：不知道加哪个规格，打开详情让客户选
-  if (!v) return openProduct(id);
-  if (act === "add") {
-    changeQty(v, 1);
-  } else if (act === "expand") {
-    expandedId = id;
-    updateControls();
-    armCollapse();
-  } else if (act === "inc" || act === "dec") {
-    changeQty(v, act === "inc" ? 1 : -1);
-    if (productQty(p) === 0) expandedId = null;
-    updateControls();
-    if (expandedId) armCollapse();
-  }
+  if (!v) return openProduct(p.id);
+  const added = changeQty(v, act === "dec" ? -1 : 1);
+  if (added) fly(p.id, v.id);
+  // 按钮重画过了，键盘焦点放回同一个位置
+  const slot = document.querySelector(sel("data-ctl", id));
+  const again = slot && (slot.querySelector(`[data-act="${act}"]`) || slot.querySelector("button"));
+  if (again && document.activeElement === document.body) again.focus();
 }
 
-// 点卡片其他地方时收起展开的数量按钮
-document.addEventListener("click", (e) => {
-  if (expandedId && !e.target.closest(".qty-slot")) { expandedId = null; updateControls(); }
-});
+// 面包飞进纸袋（手机上纸袋不在屏幕里时，飞到底部的纸袋条）
+function fly(productId, variantId) {
+  const bag = document.querySelector(`#bags ${sel("data-bag", variantId)}`);
+  if (!bag) return;
+  const pop = () => { bag.classList.remove("pop"); void bag.offsetWidth; bag.classList.add("pop"); };
+  const row = document.querySelector(`#grid ${sel("data-id", productId)}`);
+  const src = row && row.querySelector("[data-fly] img");
+  if (!src || reduceMotion() || !src.animate) { pop(); return; }
+  const a = src.getBoundingClientRect();
+  let b = bag.getBoundingClientRect();
+  const bar = $("#mbar");
+  if ((b.top > window.innerHeight || b.bottom < 0) && bar && !bar.classList.contains("hidden")) b = bar.getBoundingClientRect();
+  if (a.bottom < 0 || a.top > window.innerHeight) { pop(); return; }
+  const clone = src.cloneNode();
+  clone.removeAttribute("loading");
+  Object.assign(clone.style, { position: "fixed", left: a.left + "px", top: a.top + "px", width: a.width + "px", height: a.height + "px", zIndex: 60, pointerEvents: "none", margin: 0, objectFit: getComputedStyle(src).objectFit });
+  document.body.appendChild(clone);
+  bag.style.opacity = "0";
+  const dx = b.left + b.width / 2 - (a.left + a.width / 2), dy = b.top + b.height * 0.6 - (a.top + a.height / 2);
+  const s = Math.min(1, (b.width * 0.85) / a.width);
+  const anim = clone.animate([
+    { transform: "translate(0,0) scale(1) rotate(0deg)" },
+    { transform: `translate(${dx * 0.45}px,${dy * 0.15 - 90}px) scale(${(1 + s) / 2}) rotate(-12deg)`, offset: 0.45 },
+    { transform: `translate(${dx}px,${dy}px) scale(${s}) rotate(4deg)`, opacity: 0.9 },
+  ], { duration: 700, easing: "cubic-bezier(.45,.05,.45,1)" });
+  anim.onfinish = () => { clone.remove(); bag.style.opacity = ""; pop(); };
+}
 
 function inCart(variantId) {
   return cart.find((c) => c.variantId === variantId)?.qty || 0;
@@ -543,16 +514,16 @@ function openProduct(id) {
     if (line) line.qty += qty;
     else cart.push({ variantId: sel.id, qty });
     saveCart();
-    renderCartBar();
     closeSheet();
-    toast(t("added"));
+    renderBag();
+    fly(p.id, sel.id);
   };
   refresh();
 }
 
-// ---------- 购物车 ----------
+// ---------- 纸袋 ----------
 function reconcileCart() {
-  // 刷新后如果有商品下架、卖完或库存变少，购物车自动跟着调整
+  // 刷新后如果有商品下架、卖完或库存变少，纸袋自动跟着调整
   let changed = false;
   cart = cart.filter((c) => {
     const f = findVariant(c.variantId);
@@ -573,139 +544,423 @@ function cartTotals() {
   return { count, total };
 }
 
-function renderCartBar() {
-  const { count, total } = cartTotals();
-  $("#cartBar").classList.toggle("hidden", count === 0);
-  $("#cartCount").textContent = count;
-  $("#cartTotal").textContent = money(total);
-  const b = $("#cartBadge");
-  b.textContent = count;
-  b.classList.toggle("hidden", count === 0);
-  updateControls();
-}
-
 function remainingFor(d) {
   return d.capacity == null ? Infinity : Math.max(d.capacity - d.booked, 0);
 }
 
+// 纸袋栏有三个阶段：idle（挑面包）→ order（移到页面中间，打印小票，填取货信息）→ done（下单成功）
+let phase = "idle";
 let chosenDate = null;
+let orderTime = "";
+let doneData = null;
+let stTimer = 0, sRaf = 0;
+const BAG_ROT = ["-3deg", "2deg", "-1deg", "3deg"];
 
-function openCheckout() {
+function sticker() {
+  const en = (settings.shop_name_en || "").trim();
+  const words = en.split(/\s+/).slice(0, 2);
+  // shrink the text so the longest word fits inside the round sticker
+  const fs = Math.max(6, Math.min(10, 31 / (Math.max(...words.map((w) => w.length)) * 0.6))).toFixed(1);
+  return en
+    ? `<span class="sticker" aria-hidden="true" style="font-size:${fs}px">${words.map(h).join("<br>")}</span>`
+    : `<img class="sticker logo-st" src="logo.svg" alt="">`;
+}
+
+function bagRowHtml() {
+  if (!cart.length) return `<div class="bag-empty"><span class="wide-only">${h(t("bagEmpty"))}</span><span class="narrow-only">${h(t("bagEmptyM"))}</span></div>`;
+  return cart.map((c, i) => {
+    const f = findVariant(c.variantId);
+    if (!f) return "";
+    const { p, v } = f;
+    const im = productImages(p)[0];
+    const name = itemLabel(v.id);
+    const max = v.stock == null ? 99 : v.stock;
+    const pic = im ? `<img class="${isCutout(im.url) ? "in-cut" : "in-photo"}" src="${h(im.url)}" alt="">` : BREAD_SVG;
+    return `<div class="bag-item">
+      <div class="bag" data-bag="${h(v.id)}" style="--rot:${BAG_ROT[i % 4]}">
+        <div class="bag-top"></div>
+        <div class="bag-body">${pic}</div>
+        ${sticker()}
+        <span class="bag-q">×${c.qty}</span>
+      </div>
+      <span class="bag-name">${h(name)}</span>
+      <div class="bag-step">
+        <button type="button" data-c="${h(v.id)}" data-d="-1" aria-label="${h(t(c.qty === 1 ? "removeItem" : "oneLess", { item: name }))}">${c.qty === 1 ? TRASH_SVG : "−"}</button>
+        <span>${c.qty}</span>
+        <button type="button" data-c="${h(v.id)}" data-d="1" aria-label="${h(t("oneMore", { item: name }))}" ${c.qty >= max ? "disabled" : ""}>+</button>
+      </div>
+    </div>`;
+  }).join("");
+}
+
+function bumpLine(variantId, d) {
+  const f = findVariant(variantId);
+  if (f) changeQty(f.v, d);
+}
+
+// 纸袋栏的外框（关闭按钮、标题、纸袋、下面一栏）只在换阶段时整个重画；
+// 下单时改数量只更新纸袋和小票上的几行，正在填的表单和打印动画不受影响
+function renderAsideShell() {
+  const aside = $("#bags");
+  aside.innerHTML = `
+    ${phase !== "idle" ? `<div class="close-wrap"><button class="panel-x" type="button" id="panelX" aria-label="${h(t("close"))}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>` : ""}
+    <div class="bag-head"><span class="bag-title" id="bagTitle"></span><span class="bag-n" id="bagN"></span></div>
+    <div class="bag-row" id="bagRow"></div>
+    <div class="order-col" id="orderCol"></div>`;
+  aside.classList.toggle("is-done", phase === "done");
+  const x = $("#panelX");
+  if (x) x.onclick = closePanel;
+  aside.querySelector("#bagRow").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-c]");
+    if (b) bumpLine(b.dataset.c, Number(b.dataset.d));
+  });
+}
+
+function renderBag() {
+  const { count, total } = cartTotals();
+  const badge = $("#cartBadge");
+  badge.textContent = count;
+  badge.classList.toggle("hidden", count === 0);
+  $("#mbar").classList.toggle("hidden", !(count > 0 && phase === "idle"));
+  $("#mbarN").textContent = `${t("cart")} · ${breadsN(count)}`;
+  $("#mbarTotal").textContent = money(total);
+  updateControls();
+
+  if (phase === "order" && !count) { closePanel(); return; }
+  const aside = $("#bags");
+  if (!aside.querySelector("#orderCol")) renderAsideShell();
+  $("#bagTitle").textContent = t("myBag");
+  $("#bagN").textContent = breadsN(count);
+  $("#bagRow").innerHTML = bagRowHtml();
+
+  if (phase === "idle") {
+    $("#orderCol").innerHTML = `
+      <div class="order-line">
+        <div class="total-box"><span>${h(t("total"))}</span><span class="price">${money(total)}</span></div>
+        <button class="order-btn" type="button" id="orderBtn" ${count ? "" : "disabled"}>${h(t("order"))}${BAG_SVG}</button>
+      </div>`;
+    $("#orderBtn").onclick = startOrder;
+  } else if (phase === "order") {
+    renderReceiptLines();
+    renderDates();
+  }
+}
+
+// ---------- 下单：纸袋栏移到页面中间，打印出一张小票 ----------
+const pad2 = (n) => String(n).padStart(2, "0");
+
+function startOrder() {
+  if (!cartTotals().count) { toast(t("E_EMPTY")); return; }
+  if (phase !== "idle") return;
+  const aside = $("#bags");
+  const r = aside.getBoundingClientRect();
+  // 纸袋栏不在屏幕里（手机上在页面下面）就不做移动动画，直接出现在中间
+  const from = r.bottom > 0 && r.top < window.innerHeight ? r : null;
+  const now = new Date();
+  orderTime = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())} ${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
+  phase = "order";
+  renderAsideShell();
+  renderOrderForm();
+  setFocusMode(true);
+  renderBag();
+  openPanel(from);
+}
+
+function setFocusMode(on) {
+  const aside = $("#bags");
+  aside.classList.toggle("focus", on);
+  if (on) { aside.setAttribute("role", "dialog"); aside.setAttribute("aria-modal", "true"); }
+  else { aside.removeAttribute("role"); aside.removeAttribute("aria-modal"); }
+  $("#ov").classList.toggle("hidden", !on);
+  // 下单时后面的页面点不到，键盘也跳过它们
+  ["#cover", "#notice", "#siteHead", "#demoBar", "#shopIntro", ".left", "#siteFoot", "#mbar"].forEach((s) => {
+    const el = $(s);
+    if (el) el.toggleAttribute("inert", on);
+  });
+  document.body.style.overflow = on ? "hidden" : "";
+}
+
+function openPanel(from) {
+  const aside = $("#bags");
+  aside.scrollTop = 0;
+  const reduce = reduceMotion();
+  const MOVE = reduce || !from || !aside.animate ? 0 : 520;
+  if (MOVE) {
+    const to = aside.getBoundingClientRect();
+    aside.animate([
+      { transform: `translate(${from.left - to.left}px,${from.top - to.top}px) scale(${(from.width / to.width).toFixed(3)})`, transformOrigin: "top left" },
+      { transform: "none", transformOrigin: "top left" },
+    ], { duration: MOVE, easing: "cubic-bezier(.2,.8,.2,1)" });
+  }
+  // 移到中间后，面板里滚到出纸口，然后开始打印
+  const SCROLL = reduce ? 0 : 450;
+  const wait = ((MOVE + SCROLL) / 1000 + 0.15).toFixed(2) + "s";
+  aside.querySelectorAll(".feed, .buzz").forEach((el) => { el.style.animationDelay = wait; });
+  clearTimeout(stTimer);
+  stTimer = setTimeout(() => {
+    const printer = aside.querySelector(".printer");
+    if (printer) panelScroll(printer.offsetTop - 60, SCROLL); // 给右上角的关闭按钮留出位置
+    const first = $("#panelX");
+    if (first) first.focus({ preventScroll: true });
+  }, MOVE);
+}
+
+function panelScroll(to, dur) {
+  const aside = $("#bags");
+  to = Math.max(0, Math.min(to, aside.scrollHeight - aside.clientHeight));
+  if (!dur) { aside.scrollTop = to; return; }
+  const from = aside.scrollTop, t0 = performance.now();
+  const ease = (x) => (x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+  cancelAnimationFrame(sRaf);
+  const step = (now) => {
+    const k = Math.min(1, (now - t0) / dur);
+    aside.scrollTop = from + (to - from) * ease(k);
+    if (k < 1) sRaf = requestAnimationFrame(step);
+  };
+  sRaf = requestAnimationFrame(step);
+}
+
+// 点遮罩、关闭按钮或按 Esc：还在填单就收起（纸袋保留）；已经下好单就回到菜单
+function closePanel() {
+  if (phase === "idle") return;
+  clearTimeout(stTimer);
+  cancelAnimationFrame(sRaf);
+  phase = "idle";
+  doneData = null;
+  setFocusMode(false);
+  renderAsideShell();
+  renderBag();
+}
+
+const zigzag = (cls) => `<div class="zz ${cls}" aria-hidden="true"></div>`;
+
+function renderOrderForm() {
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(CONTACT_KEY)) || {}; } catch {}
-  const sheet = openSheet(`
-    <div class="dr-head"><div class="dr-title"><h2>${h(t("confirmOrder"))}</h2><span class="hand" id="cnt"></span></div><button class="close-x" aria-label="${h(t("close"))}">×</button></div>
-    <div class="dr-body">
-      <div id="lines"></div>
-      <div class="section-title">${h(t("pickupDate"))}</div>
-      <div id="dates"></div>
-      <div class="section-title">${h(t("contactInfo"))}</div>
-      <label class="field"><span>${h(t("yourName"))}</span><input id="fName" maxlength="50" autocomplete="name" value="${h(saved.name || "")}"></label>
-      <label class="field"><span>${h(t("contact"))}</span><input id="fContact" maxlength="100" value="${h(saved.contact || "")}"></label>
-      <label class="field"><span>${h(t("note"))}</span><textarea id="fNote" maxlength="500" placeholder="${h(t("notePh"))}"></textarea></label>
-      <div id="err" class="err hidden"></div>
-    </div>
-    <div class="dr-foot">
-      <div class="total-row"><span>${h(t("total"))}</span><span class="price" id="sum"></span></div>
-      <button class="btn block" id="submitBtn">${h(t("submit"))}</button>
-      <p class="hint">${h(t("payHint"))}</p>
-    </div>`, "drawer kraft");
-  sheet.querySelector(".close-x").onclick = closeSheet;
+  $("#orderCol").innerHTML = `
+    <div class="printer buzz" aria-hidden="true"></div>
+    <div class="paper-out">
+      <div class="paper-shade"></div>
+      <div class="feed" role="region" aria-label="${h(t("confirmOrder"))}">
+        <div class="rc">
+          <div class="rc-top"><img src="logo.svg" alt="" width="28" height="28"><b>${h(shopName())}</b><span>${h(t("confirmOrder"))}</span><small>${h(orderTime)}</small></div>
+          <div class="rc-rule"></div>
+          <div class="rc-lines" id="rcLines"></div>
+          <div class="rc-rule"></div>
+          <div class="rc-total"><span>${h(t("totalCaps"))}</span><span class="price" id="rcTotal"></span></div>
+          <div class="rc-form">
+            <div class="rc-form-h"><span>${h(t("pickupInfo"))}</span><small><span class="req">*</span> ${h(t("required"))}</small></div>
+            <div class="f-group" role="group" aria-labelledby="pdLabel">
+              <span class="f-lbl" id="pdLabel">${h(t("pickupDate"))}<span class="req" aria-hidden="true">*</span></span>
+              <div id="rcDates"></div>
+              <span class="f-err" id="errDate" aria-live="polite"></span>
+            </div>
+            <label class="f-label"><span>${h(t("yourName"))}<span class="req" aria-hidden="true">*</span></span>
+              <input id="fName" class="rc-in" maxlength="50" autocomplete="name" required aria-required="true" aria-describedby="errName" placeholder="${h(t("namePh"))}" value="${h(saved.name || "")}">
+              <span class="f-err" id="errName" aria-live="polite"></span></label>
+            <label class="f-label"><span>${h(t("contact"))}<span class="req" aria-hidden="true">*</span></span>
+              <input id="fContact" class="rc-in" maxlength="100" required aria-required="true" aria-describedby="errContact" placeholder="${h(t("contactPh"))}" value="${h(saved.contact || "")}">
+              <span class="f-err" id="errContact" aria-live="polite"></span></label>
+            <label class="f-label"><span>${h(t("note"))}</span>
+              <textarea id="fNote" class="rc-in rc-ta" maxlength="500" placeholder="${h(t("notePh"))}"></textarea></label>
+            <p class="rc-note">${h(t("payHint"))}</p>
+            <div class="srv-err hidden" id="errSrv" role="alert"></div>
+            <button class="rc-submit" type="button" id="submitBtn">${h(t("submit"))} <span aria-hidden="true">→</span></button>
+            <button class="rc-cancel" type="button" id="cancelBtn">${h(t("notYet"))}</button>
+          </div>
+        </div>
+        ${zigzag("down")}
+      </div>
+    </div>`;
+  $("#submitBtn").onclick = submitOrder;
+  $("#cancelBtn").onclick = closePanel;
+  const clear = (id) => () => setErr(id, "");
+  $("#fName").addEventListener("input", clear("errName"));
+  $("#fContact").addEventListener("input", clear("errContact"));
+}
 
-  const render = () => {
-    const { count, total } = cartTotals();
-    if (!count) { closeSheet(); renderCartBar(); return; }
-    sheet.querySelector("#lines").innerHTML = cart.map((c) => {
-      const { p, v } = findVariant(c.variantId);
-      const max = v.stock == null ? 99 : v.stock;
-      return `
-        <div class="cart-line">
-          <div class="thumb">${picHtml(p)}</div>
-          <div class="info"><b>${h(pick(p, "name"))}</b><small>${h(vName(v))} ${money(unitPrice(v))}</small></div>
-          <div class="stepper"><button data-c="${h(c.variantId)}" data-d="-1" aria-label="${h(t("minus"))}">−</button><span>${c.qty}</span><button data-c="${h(c.variantId)}" data-d="1" ${c.qty >= max ? "disabled" : ""} aria-label="${h(t("plus"))}">+</button></div>
-        </div>`;
-    }).join("");
-    sheet.querySelectorAll("#lines [data-c]").forEach((b) => b.addEventListener("click", () => {
-      const line = cart.find((x) => x.variantId === b.dataset.c);
-      line.qty += Number(b.dataset.d);
-      cart = cart.filter((x) => x.qty > 0);
-      saveCart();
-      renderCartBar();
-      render();
-    }));
+function setErr(id, msg) {
+  const el = $("#" + id);
+  if (!el) return;
+  el.textContent = msg;
+  const input = { errName: "#fName", errContact: "#fContact" }[id];
+  if (input) {
+    $(input).classList.toggle("bad", !!msg);
+    $(input).setAttribute("aria-invalid", msg ? "true" : "false");
+  }
+  if (id === "errDate") document.querySelectorAll("#rcDates .date-btn").forEach((b) => b.classList.toggle("bad", !!msg));
+}
 
-    if (chosenDate && !pickupDates.some((d) => d.id === chosenDate && remainingFor(d) >= count)) chosenDate = null;
-    const dates = sheet.querySelector("#dates");
-    if (!pickupDates.length) {
-      dates.innerHTML = `<div class="hint">${h(t("noDates"))}</div>`;
+function renderReceiptLines() {
+  const box = $("#rcLines");
+  if (!box) return;
+  box.innerHTML = cart.map((c) => {
+    const f = findVariant(c.variantId);
+    if (!f) return "";
+    const name = itemLabel(c.variantId);
+    const max = f.v.stock == null ? 99 : f.v.stock;
+    return `<div class="rc-line">
+      <span class="rc-item">${c.qty} × ${h(name)}</span>
+      <span class="rc-qty">
+        <button type="button" data-c="${h(c.variantId)}" data-d="-1" aria-label="${h(t(c.qty === 1 ? "removeItem" : "oneLess", { item: name }))}">${c.qty === 1 ? TRASH_SVG : "−"}</button>
+        <button type="button" data-c="${h(c.variantId)}" data-d="1" aria-label="${h(t("oneMore", { item: name }))}" ${c.qty >= max ? "disabled" : ""}>+</button>
+      </span>
+      <span class="rc-amt">${money(unitPrice(f.v) * c.qty)}</span>
+    </div>`;
+  }).join("");
+  box.querySelectorAll("[data-c]").forEach((b) => b.addEventListener("click", () => bumpLine(b.dataset.c, Number(b.dataset.d))));
+  $("#rcTotal").textContent = money(cartTotals().total);
+}
+
+function renderDates() {
+  const box = $("#rcDates");
+  if (!box) return;
+  const { count } = cartTotals();
+  if (chosenDate && !pickupDates.some((d) => d.id === chosenDate && remainingFor(d) >= count)) chosenDate = null;
+  if (!pickupDates.length) { box.innerHTML = `<p class="rc-note">${h(t("noDates"))}</p>`; return; }
+  if (!chosenDate && pickupDates.length === 1 && remainingFor(pickupDates[0]) >= count) chosenDate = pickupDates[0].id;
+  const cur = pickupDates.find((d) => d.id === chosenDate);
+  box.innerHTML = `<div class="date-grid">${pickupDates.map((d) => {
+    const rem = remainingFor(d);
+    const ok = rem >= count;
+    const label = pick(d, "label");
+    const tag = !ok ? t("full") : d.capacity != null && rem <= 5 ? t("remain", { n: rem }) : "";
+    return `<button type="button" class="date-btn${d.id === chosenDate ? " on" : ""}" data-date="${h(d.id)}" aria-pressed="${d.id === chosenDate}" ${ok ? "" : "disabled"}>
+      <b>${h(formatDateL(d.date))}</b>${label ? `<span>${h(label)}</span>` : ""}${tag ? `<span class="dtag">${h(tag)}</span>` : ""}
+    </button>`;
+  }).join("")}</div>${cur ? `<p class="rc-note">${h(t("changeBy", { deadline: formatDeadline(cur.date) }))}</p>` : ""}`;
+  box.querySelectorAll("[data-date]").forEach((b) => b.addEventListener("click", () => {
+    chosenDate = b.dataset.date;
+    setErr("errDate", "");
+    renderDates();
+    const again = box.querySelector(sel("data-date", chosenDate));
+    if (again) again.focus();
+  }));
+}
+
+async function submitOrder() {
+  const name = $("#fName").value.trim();
+  const contact = $("#fContact").value.trim();
+  const note = $("#fNote").value.trim();
+  const srv = $("#errSrv");
+  srv.classList.add("hidden");
+  const errs = {};
+  if (!chosenDate) errs.errDate = t("needDate");
+  if (!name) errs.errName = t("needName");
+  if (!contact) errs.errContact = t("needContact");
+  ["errDate", "errName", "errContact"].forEach((id) => setErr(id, errs[id] || ""));
+  if (Object.keys(errs).length) {
+    const first = errs.errDate ? $("#rcDates button:not(:disabled)") : errs.errName ? $("#fName") : $("#fContact");
+    if (first) first.focus();
+    return;
+  }
+  const btn = $("#submitBtn");
+  btn.disabled = true;
+  btn.textContent = t("submitting");
+  try {
+    const res = await api.placeOrder({ name, contact, note, pickupId: chosenDate, items: cart });
+    try { localStorage.setItem(CONTACT_KEY, JSON.stringify({ name, contact })); } catch {}
+    rememberOrder(res.order_no, contact);
+    const lines = cart.map((c) => ({ ...findVariant(c.variantId), qty: c.qty }));
+    cart = [];
+    saveCart();
+    chosenDate = null;
+    phase = "done";
+    doneData = { res, lines, name, contact };
+    renderAsideShell();
+    renderDone();
+    renderBag();
+    load(); // 刷新库存
+  } catch (e) {
+    // 先按旧数据把错误翻译好（商品名要用刷新前的），再刷新库存
+    const msg = errorText(e && e.message);
+    btn.disabled = false;
+    btn.innerHTML = `${h(t("submit"))} <span aria-hidden="true">→</span>`;
+    await load(true); // 拿最新库存和名额，更新纸袋和日期
+    if (phase === "order") {
+      srv.textContent = msg;
+      srv.classList.remove("hidden");
+      srv.scrollIntoView({ block: "center", behavior: reduceMotion() ? "auto" : "smooth" });
     } else {
-      if (!chosenDate) {
-        const first = pickupDates.find((d) => remainingFor(d) >= count);
-        if (first) chosenDate = first.id;
-      }
-      const chips = pickupDates.map((d) => {
-        const ok = remainingFor(d) >= count;
-        const dp = dateParts(d.date);
-        return `<button class="day ${chosenDate === d.id ? "on" : ""}" data-date="${h(d.id)}" ${ok ? "" : "disabled"}>
-          <span class="wd">${h(dp.wd)}</span><span class="dn">${h(dp.day)}</span><span class="mon">${h(dp.mon)}</span>
-        </button>`;
-      }).join("");
-      const cur = pickupDates.find((d) => d.id === chosenDate);
-      let info = "";
-      if (cur) {
-        const rem = remainingFor(cur);
-        const label = pick(cur, "label");
-        const status = cur.capacity == null ? "" :
-          rem <= 5 ? `<span class="tag">${h(t("remain", { n: rem }))}</span>` : `<span class="tag ok">${h(t("available"))}</span>`;
-        info = `<span class="lbl">${h(formatDateL(cur.date))}${label ? " · " + h(label) : ""}</span>${status}`;
-      } else {
-        info = `<span class="lbl">${h(t("full"))}</span>`;
-      }
-      dates.innerHTML = `<div class="day-scroll">${chips}</div><div class="day-info">${info}</div>`
-        + (cur ? `<p class="hint" style="margin:6px 0 0">${h(t("changeBy", { deadline: formatDeadline(cur.date) }))}</p>` : "");
-      dates.querySelectorAll("[data-date]").forEach((b) => b.addEventListener("click", () => {
-        chosenDate = b.dataset.date;
-        render();
-      }));
+      toast(msg);
     }
-    sheet.querySelector("#sum").textContent = money(total);
-    sheet.querySelector("#cnt").textContent = `${count} ${t("items")}`;
-  };
-  render();
+  }
+}
 
-  sheet.querySelector("#submitBtn").onclick = async () => {
-    const err = sheet.querySelector("#err");
-    const name = sheet.querySelector("#fName").value.trim();
-    const contact = sheet.querySelector("#fContact").value.trim();
-    const note = sheet.querySelector("#fNote").value.trim();
-    const show = (m) => { err.textContent = m; err.classList.remove("hidden"); err.scrollIntoView({ block: "center", behavior: "smooth" }); };
-    err.classList.add("hidden");
-    if (!chosenDate) return show(t("needDate"));
-    if (!name) return show(t("needName"));
-    if (!contact) return show(t("needContact"));
-    const btn = sheet.querySelector("#submitBtn");
-    btn.disabled = true;
-    btn.textContent = t("submitting");
-    try {
-      const res = await api.placeOrder({ name, contact, note, pickupId: chosenDate, items: cart });
-      try { localStorage.setItem(CONTACT_KEY, JSON.stringify({ name, contact })); } catch {}
-      rememberOrder(res.order_no, contact);
-      const snapshot = cart.map((c) => ({ ...findVariant(c.variantId), qty: c.qty }));
-      cart = [];
-      saveCart();
-      renderCartBar();
-      showDone(res, snapshot, name, contact);
-      load(); // 刷新库存
-    } catch (e) {
-      // 先按旧数据把错误翻译好（商品名要用刷新前的），再刷新库存
-      const msg = errorText(e && e.message);
-      btn.disabled = false;
-      btn.textContent = t("submit");
-      await load(true); // 拿最新库存和名额，更新购物车和日期
-      if ($("#sheet")) render();
-      show(msg);
-    }
-  };
+// ---------- 下单成功：小票盖章，再打印一张「怎么取货和付款」 ----------
+function renderDone() {
+  const { res, lines, name, contact } = doneData;
+  const label = getLang() === "en" && res.pickup_label_en ? res.pickup_label_en : (res.pickup_label || "");
+  const when = `${formatDateL(res.pickup_date)}${label ? " " + label : ""}`;
+  const pay = pick(settings, "payment_info");
+  $("#orderCol").innerHTML = `
+    <div class="printer" aria-hidden="true"></div>
+    <div class="paper-out">
+      <div class="paper-shade"></div>
+      <div class="fed" role="region" aria-label="${h(t("submitted"))}">
+        <div class="rc">
+          <div class="rc-top"><img src="logo.svg" alt="" width="28" height="28"><b>${h(shopName())}</b><span>${h(t("orderNo"))} #${h(res.order_no)}</span><small>${h(orderTime)}</small></div>
+          <div class="rc-rule"></div>
+          <div class="rc-lines">${lines.map((l) => `<div class="rc-line"><span class="rc-item">${l.qty} × ${h(pick(l.p, "name"))}${vName(l.v) ? " · " + h(vName(l.v)) : ""}</span><span class="rc-amt">${money(unitPrice(l.v) * l.qty)}</span></div>`).join("")}</div>
+          <div class="rc-rule"></div>
+          <div class="rc-total"><span>${h(t("totalCaps"))}</span><span class="price">${money(res.total)}</span></div>
+          <div class="rc-done" role="status">
+            <p class="rc-sr">${h(t("submitted"))}</p>
+            <div class="rc-kv"><span>${h(t("pickup"))}</span><span>${h(when)}</span></div>
+            <div class="rc-kv"><span>${h(t("name"))}</span><span>${h(name)}</span></div>
+            <div class="rc-rule"></div>
+            <div class="barcode" aria-hidden="true"></div>
+            <div class="stamp" aria-hidden="true">${h(t("stamp"))}</div>
+          </div>
+        </div>
+        ${zigzag("down")}
+      </div>
+    </div>
+    <div class="paper-out second">
+      <div class="feed" role="region" aria-label="${h(t("howTitle"))}" style="animation-delay:.7s">
+        ${zigzag("up")}
+        <div class="rc">
+          <div class="rc-top small"><b>${h(t("howTitle"))}</b><small>${h(shopName())} · #${h(res.order_no)}</small></div>
+          <div class="rc-rule"></div>
+          <div id="doneAddr" class="rc-addr"><p class="rc-note">${h(t("addrLater"))}</p></div>
+          <div class="rc-rule"></div>
+          <ol class="rc-steps">
+            ${pay ? `<li><b>${h(t("stepPay"))}</b><span class="pre">${h(pay)}</span></li>` : ""}
+            <li>${h(t("stepPickup", { date: when }))}</li>
+            <li>${h(t("stepShow", { no: res.order_no }))}</li>
+          </ol>
+          <p class="rc-note">${h(t("changeBy", { deadline: formatDeadline(res.pickup_date) }))}</p>
+        </div>
+        ${zigzag("down")}
+      </div>
+    </div>
+    <div class="after">
+      <p class="rc-note">${h(t("screenshot"))}<br>${h(t("seeMyOrders"))}</p>
+      <button class="again-btn" type="button" id="againBtn">${h(t("again"))}</button>
+    </div>`;
+  $("#againBtn").onclick = closePanel;
+  clearTimeout(stTimer);
+  stTimer = setTimeout(() => {
+    const a = $("#bags");
+    panelScroll(a.querySelector(".fed").offsetTop - 60, reduceMotion() ? 0 : 900);
+  }, reduceMotion() ? 0 : 300);
+  // 打印完再弹出食用说明
+  setTimeout(() => { if (doneData && doneData.res === res) showCare(lines.map((l) => l.p), res.order_no); }, reduceMotion() ? 600 : 3800);
+  // 详细地址不公开，下单成功后用订单号+联系方式去拿
+  api.lookupOrder(res.order_no, contact).then((o) => {
+    const box = $("#doneAddr");
+    const addr = (o && o.pickup_address || "").trim();
+    if (!box || !addr) return;
+    const note = getLang() === "en" && o.pickup_note_en ? o.pickup_note_en : (o.pickup_note || "");
+    const q = encodeURIComponent(addr);
+    box.innerHTML = `<span class="f-lbl">${h(t("pickupSpot"))}</span><span class="addr">${h(addr)}</span>${note ? `<span class="rc-note">${h(note)}</span>` : ""}
+      <div class="addr-btns">
+        <button type="button" class="addr-copy">${h(t("copyAddr"))}</button>
+        <a class="addr-map" href="https://www.google.com/maps/search/?api=1&query=${q}" target="_blank" rel="noopener">${h(t("viewMap"))}</a>
+      </div>`;
+    const cb = box.querySelector(".addr-copy");
+    cb.onclick = () => navigator.clipboard?.writeText(addr).then(() => { cb.textContent = t("copied") + " ✓"; setTimeout(() => { cb.textContent = t("copyAddr"); }, 2000); }, () => {});
+  }).catch(() => {});
 }
 
 // 服务器返回 E_XXX|参数 形式的错误代码，这里按当前语言翻译
@@ -724,39 +979,6 @@ function errorText(raw) {
     default:
       return t(code) === code ? t("E_UNKNOWN") : t(code);
   }
-}
-
-function showDone(res, lines, name, contact) {
-  const payInfo = pick(settings, "payment_info");
-  const label = getLang() === "en" && res.pickup_label_en ? res.pickup_label_en : (res.pickup_label || "");
-  const shopName = pick(settings, "shop_name") || t("shopFallback");
-  const sheet = openSheet(`
-    <div class="dr-head"><div class="dr-title"><h2>${h(t("submitted"))}</h2></div><button class="close-x" aria-label="${h(t("close"))}">×</button></div>
-    <div class="dr-body">
-      <p class="hint done-hint">${h(t("screenshot"))}</p>
-      <div class="receipt ticket">
-        <div class="tk-top"><img src="logo.svg" alt="" width="36" height="36"><b>${h(shopName)}</b></div>
-        <div class="r"><span>${h(t("orderNo"))}</span><b>#${h(res.order_no)}</b></div>
-        <div class="r"><span>${h(t("name"))}</span><span>${h(name)}</span></div>
-        <div class="r"><span>${h(t("pickup"))}</span><span>${h(formatDateL(res.pickup_date))} ${h(label)}</span></div>
-        <div class="rule"></div>
-        ${lines.map((l) => `<div class="r"><span>${h(pick(l.p, "name"))}${vName(l.v) ? " · " + h(vName(l.v)) : ""} ×${l.qty}</span><span>${money(unitPrice(l.v) * l.qty)}</span></div>`).join("")}
-        <div class="r total"><span>${h(t("total"))}</span><b class="price">${money(res.total)}</b></div>
-      </div>
-      ${payInfo ? `<div class="pay"><b>${h(t("payment"))}</b>${h(payInfo)}</div>` : ""}
-      <div id="doneLoc"></div>
-      <p class="hint" style="text-align:center;margin:14px 0 0">${h(t("seeMyOrders"))}</p>
-      <button class="btn block" style="margin-top:12px" id="okBtn">${h(t("ok"))}</button>
-    </div>`, "drawer kraft");
-  sheet.querySelector("#okBtn").onclick = closeSheet;
-  sheet.querySelector(".close-x").onclick = closeSheet;
-  // 稍等一下再弹出食用说明，让客户先看到「订单已提交」
-  setTimeout(() => showCare(lines.map((l) => l.p), res.order_no), 700);
-  // 详细地址不公开，下单成功后用订单号+联系方式去拿
-  api.lookupOrder(res.order_no, contact).then((o) => {
-    const box = sheet.querySelector("#doneLoc");
-    if (o && box && box.isConnected) { box.innerHTML = locationHtml(o); bindLocation(box); }
-  }).catch(() => {});
 }
 
 // ---------- 食用和存放说明 ----------
@@ -1067,10 +1289,9 @@ function renderAll() {
   renderStatic();
   if (!loaded) return;
   renderHeader();
-  renderBanner();
-  renderGrid();
-  renderCartBar();
-  centerCutouts(document);
+  renderCover();
+  renderRows();
+  renderBag();
 }
 
 async function load(quiet) {
@@ -1093,11 +1314,24 @@ async function load(quiet) {
 (async () => {
   renderStatic();
   $("#langBtn").onclick = toggleLang;
+  $("#orderNow").onclick = goOrder;
+  $("#ov").onclick = closePanel;
+  $("#mbar").onclick = startOrder;
+  $("#cartBtn").onclick = () => $("#bags").scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "start" });
+  const bread = $("#cvBread");
+  bread.addEventListener("mouseenter", () => bread.classList.add("hov"));
+  bread.addEventListener("mouseleave", () => bread.classList.remove("hov"));
+  window.addEventListener("scroll", coverScroll, { passive: true });
+  window.addEventListener("resize", coverScroll, { passive: true });
+  coverScroll();
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    if ($("#careModal")) { $("#careModal").remove(); return; }
+    if ($("#sheet")) { closeSheet(); return; }
+    closePanel();
+  });
   api = await getApi();
   if (IS_DEMO) $("#demoBar").classList.remove("hidden");
-  $("#checkoutBtn").onclick = openCheckout;
-  $("#cartSum").onclick = openCheckout;
   $("#ordersBtn").onclick = openMyOrders;
-  $("#cartBtn").onclick = () => { if (cartTotals().count) openCheckout(); else toast(t("E_EMPTY")); };
   await load();
 })();
