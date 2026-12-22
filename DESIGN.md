@@ -2,7 +2,7 @@
 
 Where every design value lives, so you (or Claude Code) can find and change it fast.
 
-The customer page follows the "Bakery Order Web v2" design: white page, dark-brown ink, cream shapes behind cut-out breads, gold "score line" accents, a kraft-paper cart drawer and a receipt-style order ticket.
+The customer page follows the "Bread Break" redesign (design file "Bakery Order Web v3 - C Counter List"): a cover with the shop name behind a bread, a white page that slides up over it, one bread per row on a wooden tray, a bag column, and a receipt that prints out for checkout.
 
 - **Customer page colors and fonts:** `css/shop.css` → `:root { ... }` at the top. These override the shared values, so the admin is not affected.
 - **Admin colors and fonts:** `css/style.css` → `:root { ... }` (shared base; the admin uses these as they are).
@@ -11,29 +11,26 @@ The customer page follows the "Bakery Order Web v2" design: white page, dark-bro
 
 | Variable | Value | Used for |
 |---|---|---|
-| `--ink` / `--accent` | `#2B140C` | Text, primary buttons, notice bar, cart pill, selected option/date, footer |
-| `--gold` (also `--blue`) | `#B8692A` | Hover on buttons, handwritten count, score lines, low-stock text, care image top bar |
-| `--gold-light` | `#E9B872` | Cart badge, score icon in the dark pill, footer score band, phone cart bar button |
-| `--cream` | `#FBF1E3` | Blob / oval behind breads, detail picture background, chips |
-| `--kraft` | `#D9B98E` | Cart and "order placed" drawers |
-| `--input-bg` | `#FBF4EA` | Text fields |
-| `--thumb-bg` | `#F4E6D1` | Cart line thumbnails |
-| `--line` | `#EFE7DE` | Hairlines (header, menu heading) |
-| `--divider` | `#E2CDB3` | Small score band in the product detail |
-| `--muted` | `#7A6355` | Secondary text |
-| Overlay | `rgba(43,20,12,.5)` | `.sheet-backdrop` |
+| `--ink` / `--accent` | `#2B140C` | Text, buttons, notice bar, bag pill, stepper, selected date, footer |
+| `--gold` | `#B8692A` | Hover on buttons, map pin, low-stock text, "in your bag" note |
+| `--gold-light` | `#E9B872` | Bag badge, phone bag bar button |
+| `--cover-bg` | `#FCFAF7` | Cover background |
+| `--panel` | `#F6F3EF` | Every other menu row, bag column |
+| `--marquee` | `#BDB0A4` | Scrolling line on the cover |
+| `--err` | `#B3261E` | Required `*`, form errors |
+| `--cream` | `#FBF1E3` | Product detail picture background, photo rows |
+| `--kraft` | `#D9B98E` | My orders drawer header |
+| Checkout overlay | `rgba(43,20,12,.55)` | `.ov` |
 
-## Fonts (customer page) — `css/shop.css` `:root`
+## Fonts (customer page) — `css/shop.css` `:root` and `index.html`
 
 | Variable | Font | Used for |
 |---|---|---|
-| `--head` | Instrument Serif for English letters and numbers, Noto Sans SC 900 for Chinese | Shop name, hero title, menu title, product names, detail title, drawer titles |
-| `--en` | Instrument Serif on the English page, Noto Sans SC on the Chinese page (Chinese prices are smaller: card 18px, total 22px, order list 16px) | Prices (and the English part of `--head`) |
-| `--font` | Bricolage Grotesque (+ Noto Sans SC for Chinese) | Body text, buttons |
-| `--hand` | Caveat / Long Cang | Handwritten item count in the cart |
-| `--mono` | Space Mono | Receipt ticket |
+| (fixed in `.cv-title`, `.cv-track`) | Instrument Serif | Cover title and the scrolling line |
+| `--head` | DM Sans 700–900, Chinese falls back to Noto Serif SC | Shop name, product names, prices, bag title, receipt titles |
+| `--font` | Satoshi 500 (Fontshare), Chinese falls back to Noto Sans SC | Body text, buttons, receipts |
 
-Fonts load from Google Fonts in `index.html` (one `<link>`). The care-instructions image (`careImage()` in `js/shop.js`) uses Noto Sans SC 900 for titles.
+Google Fonts load in `index.html` (Instrument Serif, DM Sans, Noto Serif SC, Noto Sans SC); Satoshi loads from `api.fontshare.com`. The care-instructions image (`careImage()` in `js/shop.js`) uses Noto Sans SC 900 for titles.
 
 ## Sizes & spacing — `css/shop.css`
 
@@ -41,40 +38,41 @@ Fonts load from Google Fonts in `index.html` (one `<link>`). The care-instructio
 |---|---|---|
 | Page content width | `--page-max` | 1200px |
 | Page side padding | `--pad` | 16–32px (`clamp`) |
-| Header height | `.head-in` | 72px (60px on phones) |
-| Hero title | `.hero h1` | 40–76px |
-| Menu title | `.menu-head h2` | 32px |
-| Product name / price on card | `.card h3`, `.card .price` | 20px / 24px |
-| Card picture ratio | `.art` | 4:3 |
-| Gap between cards | `.grid` | 36–64px rows, 40px columns |
-| Quick-add button | `.plus`, `.qty-pill`, `.stepper-pill` | 56px tall, opens to 152px |
+| Cover title | `.cv-title` | 52–196px |
+| Cover bread | `.cv-art` | 300–720px wide |
+| Header height | `.hdr` | 72px (60px on phones) |
+| Menu row | `.row` | picture : text = 1.05 : 1, radius 28px; one column under 640px |
+| Product name / price in a row | `.row-name`, `.row-head .price` | 26px (22px on phones) |
+| Bag column | `.layout` | 380px wide; moves under the menu below 900px |
+| Paper bag | `.bag` | 96 × 114px |
+| Checkout panel | `.aside.focus` | `min(440px, 100vw - 32px)` wide, centred |
 | Product detail | `.sheet.modal` | max 940px wide, radius 28px |
-| Cart drawer | `.sheet.drawer` | `min(460px, 100%)` wide, full height |
 
 ## Pictures
 
-- **Cut-outs** (transparent PNG or WebP) are shown whole on a cream blob (menu) or oval (hero), slightly tilted, and tilt the other way on hover. `isCutout()` in `js/shop.js` decides by file type.
-- **Normal photos** (JPEG) are cropped into a rounded 4:3 box.
+- **Cut-outs** (transparent PNG or WebP) sit on the wooden tray (`images/tray.webp`) in the menu, inside the paper bags, and on the cover. `isCutout()` in `js/shop.js` decides by file type.
+- **Cover bread:** the first 主推 (featured) product with a transparent picture (its banner picture first), otherwise the first product with one. With no transparent picture the cover shows just the name. The orange shape behind it is `images/cover-blob.webp`.
+- **Normal photos** (JPEG) can't sit on the tray, so they show as a rounded 4:3 photo in the row.
 - Admin uploads keep transparency (`compressImage()` in `js/api.js` saves WebP/PNG when the picture has a transparent background).
-- Blob shapes: `blobPath()` / `BLOBS` in `js/shop.js`.
 
 ## Layout pieces — where to look
 
 | Piece | HTML / JS | CSS |
 |---|---|---|
+| Cover (name, scrolling line, bread, Order Now) | `index.html` `#cover`, `js/shop.js` → `renderCover()`, `coverScroll()`, `goOrder()` | `.cover`, `.cv-*` |
+| White page sliding over the cover | `index.html` `#paper` | `.paper` |
 | Notice bar | `index.html` `#notice` | `.notice-bar` |
-| Header (logo, name, menu link, My orders, 中 / EN, cart pill) | `index.html` `.site-head` | `.site-head`, `.nav`, `.lang-btn`, `.cart-pill` |
-| Hero (featured products, rotates every 3s; picture uploaded in Admin → product → 主推) | `index.html` `#banner`, `js/shop.js` → `renderBanner()` (`BANNER_MS`); editor in `js/admin.js` → `renderBannerEdit()` | `.hero-*`, `.pill`, `.oval` |
-| Score-line divider | `js/shop.js` → `scoreBand()` | `.score-band` |
-| Menu cards | `js/shop.js` → `renderGrid()`, `artHtml()` | `.card`, `.art`, `.card-info`, `.meta` |
-| Quick-add (+ / 1× / − n +) | `js/shop.js` → `controlHtml()` | `.plus`, `.qty-pill`, `.stepper-pill` |
+| Header (area, logo + name, My orders, 中 / EN, bag pill) | `index.html` `.site-head`, `js/shop.js` → `renderHeader()` | `.hdr`, `.hdr-loc`, `.nav`, `.lang-btn`, `.cart-pill` |
+| Menu rows (tray, name, price, add / stepper, stock) | `js/shop.js` → `renderRows()`, `rowArt()`, `rowControls()` | `.row`, `.tray-area`, `.bread`, `.add-btn`, `.step` |
+| Bag column (paper bags, total, Order) | `js/shop.js` → `renderBag()`, `bagRowHtml()`, `sticker()` | `.aside`, `.bag*`, `.sticker`, `.order-btn` |
+| Bread flying into its bag | `js/shop.js` → `fly()` | `.bag.pop` |
+| Checkout (panel moves to the middle, receipt prints, pickup form) | `js/shop.js` → `startOrder()`, `openPanel()`, `renderOrderForm()`, `renderDates()`, `submitOrder()` | `.aside.focus`, `.ov`, `.printer`, `.feed`, `.rc*`, `.date-btn` |
+| Order placed (stamp + "how to pick up & pay" receipt) + care popup | `js/shop.js` → `renderDone()`, `showCare()`, `careImage()` | `.stamp`, `.barcode`, `.rc-steps`, `.care-modal` |
+| Phone bag bar | `index.html` `#mbar` | `.mbar` (hidden on screens 900px and wider) |
 | Footer | `index.html` `.site-foot` | `.site-foot` |
-| Phone cart bar | `index.html` `#cartBar` | `.cart-bar` (hidden on screens 720px and wider) |
 | Product detail + photo gallery | `js/shop.js` → `openProduct()`, `galleryHtml()` | `.sheet.modal`, `.pd`, `.detail-pic`, `.gallery` |
-| Cart drawer + date cards | `js/shop.js` → `openCheckout()` | `.sheet.drawer`, `.kraft`, `.dr-*`, `.cart-line`, `.day` |
-| Order placed ticket + care popup | `js/shop.js` → `showDone()`, `showCare()`, `careImage()` | `.receipt`, `.tk-top`, `.care-modal` |
-| My orders | `js/shop.js` → `openMyOrders()`, `showOrderDetail()` | `.order-row`, `.od-head`, `.manage` |
-| Pickup location + map | `js/shop.js` → `locationHtml()` | `.loc`, `.map` |
+| My orders | `js/shop.js` → `openMyOrders()`, `showOrderDetail()` | `.sheet.drawer`, `.order-row`, `.od-head`, `.manage`, `.receipt` |
+| Pickup location + map (My orders) | `js/shop.js` → `locationHtml()` | `.loc`, `.map` |
 | All customer-facing text (中文 / English) | `js/i18n.js` → `DICT` | — |
 | Admin | `admin.html`, `js/admin.js` | `css/admin.css` |
 
@@ -83,4 +81,4 @@ Fonts load from Google Fonts in `index.html` (one `<link>`). The care-instructio
 - **Change the main color:** edit `--ink` (and `--accent`) in `css/shop.css`.
 - **Change the accent gold:** edit `--gold` in `css/shop.css`.
 - **Change a heading size:** find its selector above and edit `font-size` in `css/shop.css`.
-- **Change wording:** edit `js/i18n.js` (both `zh` and `en`). Shop name, intro, notice and payment text are in Admin → Store settings, not in code.
+- **Change wording:** edit `js/i18n.js` (both `zh` and `en`). The cover's scrolling line is `coverMarquee` and the line under the bread is `coverSub`. Shop name (the cover uses the English name), intro, notice and payment text are in Admin → Store settings, not in code.
