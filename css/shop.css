@@ -88,6 +88,8 @@ img.cut { max-width: none; }
   font-size: clamp(52px, 13vw, 196px); line-height: .9; letter-spacing: -.01em; color: var(--ink);
   position: relative; z-index: 1; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis;
 }
+/* Phones: 72px (a little smaller on very narrow screens so the name still fits) */
+@media (max-width: 640px) { .cv-title { font-size: min(72px, 19vw); } }
 .cv-art { position: relative; z-index: 2; width: clamp(300px, min(52vw, 74vh), 720px); margin-top: calc(-1 * clamp(28px, 4.2vw, 64px)); }
 .cv-art img { position: relative; display: block; width: 100%; height: auto; }
 .cv-art .cv-bread {

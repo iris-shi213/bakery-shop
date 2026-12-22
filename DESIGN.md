@@ -38,7 +38,7 @@ Google Fonts load in `index.html` (Instrument Serif, DM Sans, Noto Serif SC, Not
 |---|---|---|
 | Page content width | `--page-max` | 1200px |
 | Page side padding | `--pad` | 16–32px (`clamp`) |
-| Cover title | `.cv-title` | 52–196px |
+| Cover title | `.cv-title` | 72px on phones (up to 640px wide; a bit less below 380px), 13vw up to 196px on larger screens |
 | Cover bread | `.cv-art` | 300–720px wide |
 | Header height | `.hdr` | 72px (60px on phones) |
 | Menu row | `.row` | picture : text = 1.05 : 1, radius 28px; one column under 640px |
