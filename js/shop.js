@@ -757,13 +757,13 @@ function renderOrderForm() {
               <span class="f-err" id="errDate" aria-live="polite"></span>
             </div>
             <label class="f-label"><span>${h(t("yourName"))}<span class="req" aria-hidden="true">*</span></span>
-              <input id="fName" class="rc-in" maxlength="50" autocomplete="name" required aria-required="true" aria-describedby="errName"${t("namePh") ? ` placeholder="${h(t("namePh"))}"` : ""} value="${h(saved.name || "")}">
+              <input id="fName" class="rc-in" maxlength="50" autocomplete="name" required aria-required="true" aria-describedby="errName" value="${h(saved.name || "")}">
               <span class="f-err" id="errName" aria-live="polite"></span></label>
             <label class="f-label"><span>${h(t("contact"))}<span class="req" aria-hidden="true">*</span></span>
-              <input id="fContact" class="rc-in" maxlength="100" required aria-required="true" aria-describedby="errContact"${t("contactPh") ? ` placeholder="${h(t("contactPh"))}"` : ""} value="${h(saved.contact || "")}">
+              <input id="fContact" class="rc-in" maxlength="100" required aria-required="true" aria-describedby="errContact" value="${h(saved.contact || "")}">
               <span class="f-err" id="errContact" aria-live="polite"></span></label>
             <label class="f-label"><span>${h(t("note"))}</span>
-              <textarea id="fNote" class="rc-in rc-ta" maxlength="500"${t("notePh") ? ` placeholder="${h(t("notePh"))}"` : ""}></textarea></label>
+              <textarea id="fNote" class="rc-in rc-ta" maxlength="500"></textarea></label>
             <p class="rc-note">${h(t("payHint"))}</p>
             <div class="srv-err hidden" id="errSrv" role="alert"></div>
             <button class="rc-submit" type="button" id="submitBtn">${h(t("submit"))} <span aria-hidden="true">→</span></button>
