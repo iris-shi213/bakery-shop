@@ -405,8 +405,11 @@ function onControl(id, act) {
   if (again && document.activeElement === document.body) again.focus();
 }
 
-// 面包飞进纸袋（手机上纸袋不在屏幕里时，飞到底部的纸袋条）
+// 面包飞进纸袋（只在电脑上：纸袋栏在右边看得到时）
+// 手机上纸袋在页面下面，不做这个动画
+const NARROW = window.matchMedia ? matchMedia("(max-width: 899px)") : { matches: false };
 function fly(productId, variantId) {
+  if (NARROW.matches) return;
   const bag = document.querySelector(`#bags ${sel("data-bag", variantId)}`);
   if (!bag) return;
   const pop = () => { bag.classList.remove("pop"); void bag.offsetWidth; bag.classList.add("pop"); };
@@ -414,9 +417,7 @@ function fly(productId, variantId) {
   const src = row && row.querySelector("[data-fly] img");
   if (!src || reduceMotion() || !src.animate) { pop(); return; }
   const a = src.getBoundingClientRect();
-  let b = bag.getBoundingClientRect();
-  const bar = $("#mbar");
-  if ((b.top > window.innerHeight || b.bottom < 0) && bar && !bar.classList.contains("hidden")) b = bar.getBoundingClientRect();
+  const b = bag.getBoundingClientRect();
   if (a.bottom < 0 || a.top > window.innerHeight) { pop(); return; }
   const clone = src.cloneNode();
   clone.removeAttribute("loading");

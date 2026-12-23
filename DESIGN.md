@@ -66,7 +66,7 @@ Google Fonts load in `index.html` (Instrument Serif, DM Sans, Noto Serif SC, Not
 | Header (area, logo + name, My orders, 中 / EN, bag pill) | `index.html` `.site-head`, `js/shop.js` → `renderHeader()` | `.hdr`, `.hdr-loc`, `.nav`, `.lang-btn`, `.cart-pill` |
 | Menu rows (tray, name, price, add / stepper, stock) | `js/shop.js` → `renderRows()`, `rowArt()`, `rowControls()` | `.row`, `.tray-area`, `.bread`, `.add-btn`, `.step` |
 | Bag column (paper bags, total, Order) | `js/shop.js` → `renderBag()`, `bagRowHtml()`, `sticker()` | `.aside`, `.bag*`, `.sticker`, `.order-btn` |
-| Bread flying into its bag | `js/shop.js` → `fly()` | `.bag.pop` |
+| Bread flying into its bag (screens 900px and wider only) | `js/shop.js` → `fly()` | `.bag.pop` |
 | Checkout (panel moves to the middle, receipt prints, pickup form) | `js/shop.js` → `startOrder()`, `openPanel()`, `renderOrderForm()`, `renderDates()`, `submitOrder()` | `.aside.focus`, `.ov`, `.printer`, `.feed`, `.rc*`, `.date-btn` |
 | Order placed (stamp + "how to pick up & pay" receipt) + care popup | `js/shop.js` → `renderDone()`, `showCare()`, `careImage()` | `.stamp`, `.barcode`, `.rc-steps`, `.care-modal` |
 | Phone bag bar | `index.html` `#mbar` | `.mbar` (hidden on screens 900px and wider) |
