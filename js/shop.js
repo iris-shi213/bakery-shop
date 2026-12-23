@@ -763,7 +763,7 @@ function renderOrderForm() {
               <input id="fContact" class="rc-in" maxlength="100" required aria-required="true" aria-describedby="errContact"${t("contactPh") ? ` placeholder="${h(t("contactPh"))}"` : ""} value="${h(saved.contact || "")}">
               <span class="f-err" id="errContact" aria-live="polite"></span></label>
             <label class="f-label"><span>${h(t("note"))}</span>
-              <textarea id="fNote" class="rc-in rc-ta" maxlength="500" placeholder="${h(t("notePh"))}"></textarea></label>
+              <textarea id="fNote" class="rc-in rc-ta" maxlength="500"${t("notePh") ? ` placeholder="${h(t("notePh"))}"` : ""}></textarea></label>
             <p class="rc-note">${h(t("payHint"))}</p>
             <div class="srv-err hidden" id="errSrv" role="alert"></div>
             <button class="rc-submit" type="button" id="submitBtn">${h(t("submit"))} <span aria-hidden="true">→</span></button>

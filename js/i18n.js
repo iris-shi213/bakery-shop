@@ -34,7 +34,7 @@ const DICT = {
     yourName: "怎么称呼你",
     contact: "微信号或手机号",
     note: "备注（选填）",
-    notePh: "比如：生日蛋糕写字、过敏信息",
+    notePh: "", // 中文页不显示提示文字
     total: "合计",
     submit: "提交订单",
     submitting: "提交中…",
