@@ -147,8 +147,8 @@ const DICT = {
     inBagN: "纸袋里有 {n} 个",
     pickupInfo: "取货信息",
     required: "必填",
-    namePh: "取货时怎么称呼你",
-    contactPh: "方便联系你的微信号或手机号",
+    namePh: "", // 中文页不显示提示文字
+    contactPh: "",
     notYet: "先不下单",
     stamp: "已接单",
     again: "再来一袋",
