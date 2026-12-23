@@ -1,4 +1,4 @@
-import { getApi, IS_DEMO, money, escapeHtml as h, safeImg, focusStyle, isOpenDate, productImages, bannerImage } from "./api.js";
+import { getApi, IS_DEMO, money, escapeHtml as h, safeImg, focusStyle, isOpenDate, productImages, bannerImage, variantImage } from "./api.js";
 import { t, pick, getLang, setLang, formatDateL, dateParts, formatDeadline } from "./i18n.js";
 
 const BREAD_SVG = `<svg class="placeholder-bread" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 30c0-9 10-15 22-15s22 6 22 15c0 3-2 5-4 5v13a3 3 0 0 1-3 3H17a3 3 0 0 1-3-3V35c-2 0-4-2-4-5z"/><path d="M24 26l4 6M32 24l3 7M40 26l3 6"/></svg>`;
@@ -421,6 +421,9 @@ function fly(productId, variantId) {
   if (a.bottom < 0 || a.top > window.innerHeight) { pop(); return; }
   const clone = src.cloneNode();
   clone.removeAttribute("loading");
+  const f = findVariant(variantId);
+  const vim = f && variantImage(f.p, f.v);
+  if (vim) clone.src = vim.url;
   Object.assign(clone.style, { position: "fixed", left: a.left + "px", top: a.top + "px", width: a.width + "px", height: a.height + "px", zIndex: 60, pointerEvents: "none", margin: 0, objectFit: getComputedStyle(src).objectFit });
   document.body.appendChild(clone);
   bag.style.opacity = "0";
@@ -486,6 +489,15 @@ function openProduct(id) {
     const cap = sel.stock == null ? 99 : sel.stock;
     return Math.max(cap - inCart(sel.id), 0);
   };
+  // 选规格时，照片滑到这个规格的图（后台没给规格选图就是封面）
+  const ims = productImages(p);
+  const showVariantPic = (smooth) => {
+    const g = sheet.querySelector(".gallery");
+    const im = variantImage(p, sel);
+    const i = im ? ims.findIndex((x) => x.url === im.url) : -1;
+    if (!g || i < 0) return;
+    g.scrollTo({ left: i * g.clientWidth, behavior: smooth && !reduceMotion() ? "smooth" : "auto" });
+  };
   const refresh = () => {
     sheet.querySelectorAll(".variant").forEach((b) => b.classList.toggle("on", b.dataset.v === sel.id));
     const m = maxQty();
@@ -504,6 +516,7 @@ function openProduct(id) {
     sel = vs.find((v) => v.id === b.dataset.v);
     qty = 1;
     refresh();
+    showVariantPic(true);
   }));
   sheet.querySelectorAll("[data-d]").forEach((b) => b.addEventListener("click", () => {
     qty += Number(b.dataset.d);
@@ -520,6 +533,7 @@ function openProduct(id) {
     fly(p.id, sel.id);
   };
   refresh();
+  if (sel.image_url) requestAnimationFrame(() => showVariantPic(false));
 }
 
 // ---------- 纸袋 ----------
@@ -573,7 +587,7 @@ function bagRowHtml() {
     const f = findVariant(c.variantId);
     if (!f) return "";
     const { p, v } = f;
-    const im = productImages(p)[0];
+    const im = variantImage(p, v);
     const name = itemLabel(v.id);
     const max = v.stock == null ? 99 : v.stock;
     const pic = im ? `<img class="${isCutout(im.url) ? "in-cut" : "in-photo"}" src="${h(im.url)}" alt="">` : BREAD_SVG;
