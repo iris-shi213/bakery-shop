@@ -76,6 +76,11 @@ main { max-width: 900px; margin: 0 auto; padding: 14px 12px; }
 .vline label span { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
 .vline input { width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 9px 8px; font-size: 15px; background: #fff; }
 .vline .rm { border: 0; background: #f3ebe2; color: var(--muted); width: 32px; height: 38px; border-radius: 8px; font-size: 18px; }
+.vimg { margin-top: 10px; }
+.vimg > span { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+.vthumbs { display: flex; gap: 6px; overflow-x: auto; padding: 2px; }
+.vth { width: 52px; height: 52px; }
+.vimg-hint { margin: 8px 0 0; }
 
 .focus-stage { display: flex; justify-content: center; background: var(--accent-soft); border-radius: 14px; padding: 10px; }
 .focus-inner { position: relative; display: inline-block; touch-action: none; cursor: crosshair; line-height: 0; }

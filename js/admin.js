@@ -333,7 +333,7 @@ function editProduct(p, nextSort = 0) {
     <div class="section-title" style="font-weight:700;margin:6px 0 8px">规格与价格</div>
     <div id="vrows"></div>
     <button class="btn small secondary" id="addV">+ 加一个规格</button>
-    <p class="hint">只有一种规格时，规格名可以留空。活动价留空 = 不打折。库存留空 = 不限量，填 0 = 售罄。英文规格名留空则显示中文。</p>
+    <p class="hint">只有一种规格时，规格名可以留空。活动价留空 = 不打折。库存留空 = 不限量，填 0 = 售罄。英文规格名留空则显示中文。有多个规格时，可以给每个规格选一张照片。</p>
     <label class="check"><input type="checkbox" id="pActive" ${draft.active ? "checked" : ""}> 上架（顾客能看到）</label>
     <label class="check"><input type="checkbox" id="pFeatured" ${draft.featured ? "checked" : ""}> 主推：放进店铺首页顶部的轮播大图</label>
     <div id="bannerBox" class="banner-edit ${draft.featured ? "" : "hidden"}"></div>
@@ -349,6 +349,7 @@ function editProduct(p, nextSort = 0) {
   let selIdx = 0;
   let uploading = "";
   const imgBox = $("#imgBox", sheet);
+  let afterImgChange = () => {}; // 照片变了，规格的选图也要跟着刷新（下面设置）
   const fileInput = `<input type="file" accept="image/*" multiple class="img-input" hidden>`;
   const renderImg = () => {
     const ims = draft.images;
@@ -411,6 +412,7 @@ function editProduct(p, nextSort = 0) {
     }
     const input = $(".img-input", imgBox);
     if (input) input.onchange = onFiles;
+    afterImgChange();
   };
   const applyFocus = () => {
     const cur = draft.images[selIdx];
@@ -503,6 +505,16 @@ function editProduct(p, nextSort = 0) {
       Object.assign(draft.variants[i], { name: n, name_en: ne, price: pr, sale_price: sp, stock: st });
     });
   };
+  // 每个规格选一张照片（从上面的产品照片里选），顾客选这个规格时就看到这张
+  const vImgPicker = (x, i) => {
+    if (draft.variants.length < 2) return "";
+    const ims = draft.images;
+    if (ims.length < 2) return `<p class="hint vimg-hint">想让每个规格显示不同的图？先在上面多传几张照片，这里就能选。</p>`;
+    const cur = Math.max(ims.findIndex((im) => im.url === x.image_url), 0);
+    return `<div class="vimg"><span>这个规格的图片</span><div class="vthumbs">
+      ${ims.map((im, u) => `<button type="button" class="th vth ${u === cur ? "on" : ""}" data-vi="${i}" data-u="${u}" aria-label="用第 ${u + 1} 张" aria-pressed="${u === cur}"><img src="${h(im.url)}" alt="" style="${focusStyle(im)}">${u === 0 ? `<span class="cover-tag">封面</span>` : ""}</button>`).join("")}
+    </div></div>`;
+  };
   const renderV = () => {
     vrows.innerHTML = draft.variants.map((x, i) => `
       <div class="vcard">
@@ -516,7 +528,13 @@ function editProduct(p, nextSort = 0) {
           <label><span>库存</span><input type="number" inputmode="numeric" step="1" min="0" placeholder="不限" value="${h(x.stock ?? "")}"></label>
           <button class="rm" data-rm="${i}" ${draft.variants.length === 1 ? "disabled" : ""} aria-label="删除规格">×</button>
         </div>
+        ${vImgPicker(x, i)}
       </div>`).join("");
+    $$("[data-vi]", vrows).forEach((b) => b.onclick = () => {
+      syncFromInputs();
+      draft.variants[Number(b.dataset.vi)].image_url = draft.images[Number(b.dataset.u)].url;
+      renderV();
+    });
     $$("[data-rm]", vrows).forEach((b) => b.onclick = () => {
       syncFromInputs();
       draft.variants.splice(Number(b.dataset.rm), 1);
@@ -524,6 +542,7 @@ function editProduct(p, nextSort = 0) {
     });
   };
   renderV();
+  afterImgChange = () => { syncFromInputs(); renderV(); };
   $("#addV", sheet).onclick = () => {
     syncFromInputs();
     draft.variants.push({ name: "", name_en: "", price: "", sale_price: "", stock: "" });

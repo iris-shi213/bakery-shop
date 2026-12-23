@@ -1,4 +1,4 @@
-import { getApi, IS_DEMO, money, escapeHtml as h, safeImg, focusStyle, isOpenDate, productImages, bannerImage } from "./api.js";
+import { getApi, IS_DEMO, money, escapeHtml as h, safeImg, focusStyle, isOpenDate, productImages, bannerImage, variantImage } from "./api.js";
 import { t, pick, getLang, setLang, formatDateL, dateParts, formatDeadline } from "./i18n.js";
 
 const BREAD_SVG = `<svg class="placeholder-bread" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 30c0-9 10-15 22-15s22 6 22 15c0 3-2 5-4 5v13a3 3 0 0 1-3 3H17a3 3 0 0 1-3-3V35c-2 0-4-2-4-5z"/><path d="M24 26l4 6M32 24l3 7M40 26l3 6"/></svg>`;
@@ -421,6 +421,9 @@ function fly(productId, variantId) {
   if (a.bottom < 0 || a.top > window.innerHeight) { pop(); return; }
   const clone = src.cloneNode();
   clone.removeAttribute("loading");
+  const f = findVariant(variantId);
+  const vim = f && variantImage(f.p, f.v);
+  if (vim) clone.src = vim.url;
   Object.assign(clone.style, { position: "fixed", left: a.left + "px", top: a.top + "px", width: a.width + "px", height: a.height + "px", zIndex: 60, pointerEvents: "none", margin: 0, objectFit: getComputedStyle(src).objectFit });
   document.body.appendChild(clone);
   bag.style.opacity = "0";
@@ -486,6 +489,15 @@ function openProduct(id) {
     const cap = sel.stock == null ? 99 : sel.stock;
     return Math.max(cap - inCart(sel.id), 0);
   };
+  // 选规格时，照片滑到这个规格的图（后台没给规格选图就是封面）
+  const ims = productImages(p);
+  const showVariantPic = (smooth) => {
+    const g = sheet.querySelector(".gallery");
+    const im = variantImage(p, sel);
+    const i = im ? ims.findIndex((x) => x.url === im.url) : -1;
+    if (!g || i < 0) return;
+    g.scrollTo({ left: i * g.clientWidth, behavior: smooth && !reduceMotion() ? "smooth" : "auto" });
+  };
   const refresh = () => {
     sheet.querySelectorAll(".variant").forEach((b) => b.classList.toggle("on", b.dataset.v === sel.id));
     const m = maxQty();
@@ -504,6 +516,7 @@ function openProduct(id) {
     sel = vs.find((v) => v.id === b.dataset.v);
     qty = 1;
     refresh();
+    showVariantPic(true);
   }));
   sheet.querySelectorAll("[data-d]").forEach((b) => b.addEventListener("click", () => {
     qty += Number(b.dataset.d);
@@ -520,6 +533,7 @@ function openProduct(id) {
     fly(p.id, sel.id);
   };
   refresh();
+  if (sel.image_url) requestAnimationFrame(() => showVariantPic(false));
 }
 
 // ---------- 纸袋 ----------
@@ -573,7 +587,7 @@ function bagRowHtml() {
     const f = findVariant(c.variantId);
     if (!f) return "";
     const { p, v } = f;
-    const im = productImages(p)[0];
+    const im = variantImage(p, v);
     const name = itemLabel(v.id);
     const max = v.stock == null ? 99 : v.stock;
     const pic = im ? `<img class="${isCutout(im.url) ? "in-cut" : "in-photo"}" src="${h(im.url)}" alt="">` : BREAD_SVG;
@@ -1115,9 +1129,11 @@ const pickupText = (o) => {
   const label = getLang() === "en" && o.pickup_label_en ? o.pickup_label_en : (o.pickup_label || "");
   return formatDateL(o.pickup_date) + (label ? " " + label : "");
 };
-const statusTag = (st) => {
-  const cls = { pending: "", paid: "ok", done: "grey", cancelled: "red" }[st] ?? "grey";
-  return `<span class="tag ${cls}">${h(t("status_" + st))}</span>`;
+// 已取消的订单分两种：店主在后台取消（"店主已取消"）和顾客自己取消（"已取消"）
+const statusKey = (o) => (o.status === "cancelled" && o.cancelled_by === "owner" ? "cancelled_owner" : o.status);
+const statusTag = (o) => {
+  const cls = { pending: "", paid: "ok", done: "grey", cancelled: "red" }[o.status] ?? "grey";
+  return `<span class="tag ${cls}">${h(t("status_" + statusKey(o)))}</span>`;
 };
 
 async function openMyOrders() {
@@ -1153,7 +1169,7 @@ async function openMyOrders() {
       return;
     }
     row.innerHTML = `<div><b>#${h(o.order_no)}</b><small>${h(t("pickup"))} ${h(pickupText(o))}</small></div>
-      <div class="r-right">${statusTag(o.status)}<span class="price">${money(o.total)}</span></div>`;
+      <div class="r-right">${statusTag(o)}<span class="price">${money(o.total)}</span></div>`;
     row.classList.add("tap");
     row.onclick = () => showOrderDetail(o, s.contact);
   });
@@ -1202,8 +1218,8 @@ function showOrderDetail(o, contact) {
   const sheet = openSheet(`
     <div class="dr-head"><button class="back-btn" id="backBtn">‹ ${h(t("back"))}</button><button class="close-x" aria-label="${h(t("close"))}">×</button></div>
     <div class="dr-body">
-    <div class="od-head"><h2 class="serif">#${h(o.order_no)}</h2>${statusTag(o.status)}</div>
-    <p class="hint" style="margin:4px 0 0">${h(t("hint_" + o.status))}</p>
+    <div class="od-head"><h2 class="serif">#${h(o.order_no)}</h2>${statusTag(o)}</div>
+    <p class="hint" style="margin:4px 0 0">${h(t("hint_" + statusKey(o)))}</p>
     <div class="receipt">
       <div class="r"><span>${h(t("pickup"))}</span><span>${h(pickupText(o))}</span></div>
       <div class="r"><span>${h(t("orderedAt"))}</span><span>${h(createdText)}</span></div>

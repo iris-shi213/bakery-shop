@@ -177,6 +177,7 @@ async function supabaseApi() {
           product_id: id, name: v.name || "", name_en: v.name_en || "", price: Number(v.price),
           sale_price: v.sale_price === "" || v.sale_price == null ? null : Number(v.sale_price),
           stock: v.stock === "" || v.stock == null ? null : Number(v.stock), sort: i,
+          image_url: variantImageUrl(p, v),
         };
         if (v.id) must(await sb.from("variants").update(vr).eq("id", v.id));
         else must(await sb.from("variants").insert(vr));
@@ -378,6 +379,7 @@ function demoApi() {
       const pick = s.pickupDates.find((d) => d.id === o.pickup_date_id);
       return {
         order_no: o.order_no, status: o.status, pickup_date: o.pickup_date, pickup_label: o.pickup_label,
+        cancelled_by: o.status === "cancelled" ? (o.cancelled_by || "owner") : null,
         pickup_label_en: pick?.label_en || "", total: o.total, created_at: o.created_at,
         pickup_date_id: o.pickup_date_id, item_count: o.item_count,
         pickup_address: s.private?.pickup_address || "", pickup_note: s.private?.pickup_note || "",
@@ -450,6 +452,7 @@ function demoApi() {
         active: !!p.active, featured: !!p.featured, banner_image: bannerImage(p), sort: Number(p.sort) || 0, created_at: new Date().toISOString(),
         variants: p.variants.map((v, i) => ({
           id: v.id || uid(), name: v.name || "", name_en: v.name_en || "", price: Number(v.price), sort: i,
+          image_url: variantImageUrl(p, v),
           sale_price: v.sale_price === "" || v.sale_price == null ? null : Number(v.sale_price),
           stock: v.stock === "" || v.stock == null ? null : Number(v.stock),
         })),
@@ -562,6 +565,18 @@ export function productImages(p) {
   return list
     .filter((im) => im && safeImg(im.url))
     .map((im) => ({ url: im.url, x: clampPct(im.x ?? 50), y: clampPct(im.y ?? 50) }));
+}
+
+// The photo chosen for one option (规格), as {url, x, y}: one of the product's photos.
+// Falls back to the cover when the option has none, or its photo was deleted.
+export function variantImage(p, v) {
+  const ims = productImages(p);
+  return (v && v.image_url && ims.find((im) => im.url === v.image_url)) || ims[0] || null;
+}
+// What to save in variants.image_url: the chosen photo's URL, or null for "use the cover"
+function variantImageUrl(p, v) {
+  const url = v && v.image_url;
+  return url && productImages(p).some((im) => im.url === url) ? url : null;
 }
 
 // The photo uploaded for the top banner as {url, x, y}, or null if there isn't one
