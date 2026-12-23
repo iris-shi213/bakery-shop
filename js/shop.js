@@ -1115,9 +1115,11 @@ const pickupText = (o) => {
   const label = getLang() === "en" && o.pickup_label_en ? o.pickup_label_en : (o.pickup_label || "");
   return formatDateL(o.pickup_date) + (label ? " " + label : "");
 };
-const statusTag = (st) => {
-  const cls = { pending: "", paid: "ok", done: "grey", cancelled: "red" }[st] ?? "grey";
-  return `<span class="tag ${cls}">${h(t("status_" + st))}</span>`;
+// 已取消的订单分两种：店主在后台取消（"店主已取消"）和顾客自己取消（"已取消"）
+const statusKey = (o) => (o.status === "cancelled" && o.cancelled_by === "owner" ? "cancelled_owner" : o.status);
+const statusTag = (o) => {
+  const cls = { pending: "", paid: "ok", done: "grey", cancelled: "red" }[o.status] ?? "grey";
+  return `<span class="tag ${cls}">${h(t("status_" + statusKey(o)))}</span>`;
 };
 
 async function openMyOrders() {
@@ -1153,7 +1155,7 @@ async function openMyOrders() {
       return;
     }
     row.innerHTML = `<div><b>#${h(o.order_no)}</b><small>${h(t("pickup"))} ${h(pickupText(o))}</small></div>
-      <div class="r-right">${statusTag(o.status)}<span class="price">${money(o.total)}</span></div>`;
+      <div class="r-right">${statusTag(o)}<span class="price">${money(o.total)}</span></div>`;
     row.classList.add("tap");
     row.onclick = () => showOrderDetail(o, s.contact);
   });
@@ -1202,8 +1204,8 @@ function showOrderDetail(o, contact) {
   const sheet = openSheet(`
     <div class="dr-head"><button class="back-btn" id="backBtn">‹ ${h(t("back"))}</button><button class="close-x" aria-label="${h(t("close"))}">×</button></div>
     <div class="dr-body">
-    <div class="od-head"><h2 class="serif">#${h(o.order_no)}</h2>${statusTag(o.status)}</div>
-    <p class="hint" style="margin:4px 0 0">${h(t("hint_" + o.status))}</p>
+    <div class="od-head"><h2 class="serif">#${h(o.order_no)}</h2>${statusTag(o)}</div>
+    <p class="hint" style="margin:4px 0 0">${h(t("hint_" + statusKey(o)))}</p>
     <div class="receipt">
       <div class="r"><span>${h(t("pickup"))}</span><span>${h(pickupText(o))}</span></div>
       <div class="r"><span>${h(t("orderedAt"))}</span><span>${h(createdText)}</span></div>

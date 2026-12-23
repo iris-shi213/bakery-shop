@@ -378,6 +378,7 @@ function demoApi() {
       const pick = s.pickupDates.find((d) => d.id === o.pickup_date_id);
       return {
         order_no: o.order_no, status: o.status, pickup_date: o.pickup_date, pickup_label: o.pickup_label,
+        cancelled_by: o.status === "cancelled" ? (o.cancelled_by || "owner") : null,
         pickup_label_en: pick?.label_en || "", total: o.total, created_at: o.created_at,
         pickup_date_id: o.pickup_date_id, item_count: o.item_count,
         pickup_address: s.private?.pickup_address || "", pickup_note: s.private?.pickup_note || "",
